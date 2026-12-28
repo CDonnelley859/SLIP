@@ -532,7 +532,7 @@ const Spindle = () => {
   return (
     <div className="turf" style={{ overflowX: "clip" }}>
       <PageHead
-        title="The Spindle" back="Paddock" to="/"
+        title="The Spindle"
         right={currentItem && <button onClick={() => toggleFlip(currentKey)} className="label link">{isCurrentFlipped ? "Picks" : "Table"}</button>}
       />
 

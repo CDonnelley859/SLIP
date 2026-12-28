@@ -24,7 +24,7 @@ const Stats = () => {
 
   return (
     <div className="turf">
-      <PageHead title="The Form" back="Settings" to="/settings" />
+      <PageHead title="The Form" />
 
       <main className="page">
         {loading ? <StatSkeleton /> : error ? <Empty title="Couldn't load your form" pose="lost"><button onClick={() => window.location.reload()} className="btn-retro btn-hot btn-small">Try again</button></Empty> : !stats || stats.gamesPlayed === 0 ? <Empty title="No form yet">Finish a day's racing and it shows up here.</Empty> : (

@@ -201,6 +201,7 @@ const Lobby = () => {
   );
 
   const picksLocked = countdown === "PICKS LOCKED";
+  const allPicked = card?.raceCount > 0 && pickRows.filter(p => p.userId === userId).length >= card.raceCount;
   const submitted = new Set(pickRows.map(p => p.userId));
 
   return (
@@ -231,8 +232,18 @@ const Lobby = () => {
               {picksLocked ? <Stamp kind="RUNNING" delay={300} /> : countdown && <Clock value={countdown} size={30} />}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <button onClick={() => navigate(`/scrum/${id}/gallop`)} className="btn-retro btn-hot">{picksLocked ? "Pick open races" : "Start picking"}</button>
-              <button onClick={() => navigate(`/scrum/${id}/slip`)} className="btn-retro btn-ghost" style={{ fontSize: 16 }}>Show slips</button>
+              {/* the pink button is always the next thing to do */}
+              {allPicked ? (
+                <>
+                  <button onClick={() => navigate(`/scrum/${id}/slip`)} className="btn-retro btn-hot">Show slips</button>
+                  <button onClick={() => navigate(`/scrum/${id}/gallop`)} className="btn-retro btn-ghost" style={{ fontSize: 16 }}>Change picks</button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => navigate(`/scrum/${id}/gallop`)} className="btn-retro btn-hot">{picksLocked ? "Pick open races" : "Start picking"}</button>
+                  <button onClick={() => navigate(`/scrum/${id}/slip`)} className="btn-retro btn-ghost" style={{ fontSize: 16 }}>Show slips</button>
+                </>
+              )}
             </div>
           </div>
           <div className="ticket-part ticket-bottom" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "14px 18px 18px" }}>

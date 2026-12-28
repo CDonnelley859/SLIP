@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { AnimatePresence, MotionConfig, motion, type Variants } from "framer-motion";
 import { Loading } from "@/components/race/Bits";
+import { TabBar, hasTabs } from "@/components/race/TabBar";
 import Index from "./pages/Index";
 import NewScrum from "./pages/NewScrum";
 import JoinScrum from "./pages/JoinScrum";
@@ -74,6 +75,7 @@ const AppRoutes = () => {
   if (loading) return <Loading />;
 
   return (
+    <>
     <AnimatePresence mode="wait" onExitComplete={() => window.scrollTo(0, 0)}>
       <motion.div
         key={location.pathname}
@@ -81,6 +83,7 @@ const AppRoutes = () => {
         initial="initial"
         animate="animate"
         exit="exit"
+        className={hasTabs(location.pathname) ? "above-tabs" : undefined}
         style={{ minHeight: "100vh" }}
       >
         <Routes location={location}>
@@ -104,6 +107,8 @@ const AppRoutes = () => {
         </Routes>
       </motion.div>
     </AnimatePresence>
+    <TabBar />
+    </>
   );
 };
 
@@ -112,7 +117,7 @@ const App = () => (
     <MotionConfig reducedMotion="user">
     <TooltipProvider>
       <Toaster />
-      <Sonner />
+      <Sonner position="top-center" offset={72} mobileOffset={72} />
       <BrowserRouter>
         <AuthProvider>
           <ErrorBoundary>
