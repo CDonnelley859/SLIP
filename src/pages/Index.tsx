@@ -14,7 +14,6 @@ import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { Clock, Empty, Stamp, fitType, timeLeft } from "@/components/race/Bits";
 import { CodeInput } from "@/components/race/CodeInput";
-import { MascotSlot } from "@/components/race/MascotSlot";
 import { Wordmark } from "@/components/race/Wordmark";
 import { useNavigate } from "react-router-dom";
 
@@ -470,9 +469,8 @@ const Index = () => {
   );
   return (
     <div className="turf">
-      {/* ── LOGO AND MASCOT ── */}
+      {/* ── LOGO ── */}
       <header className="masthead">
-        <MascotSlot pose="idle" size={190} />
         <Wordmark size="min(35.5vw, 164px)" />
       </header>
 

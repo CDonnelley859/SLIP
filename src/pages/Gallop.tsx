@@ -278,7 +278,7 @@ const Gallop = () => {
 
   if (!currentRace) return loadError ? (
     <div className="turf page-centre">
-      <Empty title="Couldn't load the card" pose="lost">{loadError}</Empty>
+      <Empty title="Couldn't load the card">{loadError}</Empty>
       <button className="btn-retro btn-paper" style={{ width: "auto" }} onClick={() => navigate(-1)}>Go back</button>
     </div>
   ) : <Loading label="Loading the card" />;

@@ -314,7 +314,7 @@ const MegaHub = () => {
 
   if (error) return (
     <div className="turf page-centre">
-      <Empty title="Couldn't open the hub" pose="lost">{error}</Empty>
+      <Empty title="Couldn't open the hub">{error}</Empty>
       <Link to="/" className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</Link>
     </div>
   );

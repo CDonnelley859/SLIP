@@ -45,7 +45,7 @@ const CrewPage = () => {
       <PageHead title="Crew" back="Settings" to="/settings" />
 
       <main className="page">
-        {!crew && !loading ? <Empty title="Crew not found" pose="lost" /> : (
+        {!crew && !loading ? <Empty title="Crew not found" /> : (
           <>
             {/* Crew identity */}
             {crew && (

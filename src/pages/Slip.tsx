@@ -12,7 +12,6 @@ import {
 import { toast } from "sonner";
 import { Confetti } from "@/components/race/Confetti";
 import { CountUp, Empty, Loading, fitType } from "@/components/race/Bits";
-import { MascotSlot } from "@/components/race/MascotSlot";
 import { PageHead } from "@/components/race/PageHead";
 import { PickLines } from "@/components/race/PickLines";
 
@@ -391,7 +390,7 @@ const Slip = () => {
 
   if (notFound) return (
     <div className="turf page-centre">
-      <Empty title="Slip not found" pose="lost">The group may have been closed.</Empty>
+      <Empty title="Slip not found">The group may have been closed.</Empty>
       <Link to="/" className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</Link>
     </div>
   );
@@ -399,9 +398,9 @@ const Slip = () => {
   const backTo = scrum?.megaSlipId ? `/mega/${scrum.megaSlipId}/hub` : `/scrum/${id}/lobby`;
   const backLabel = scrum?.megaSlipId ? "Hub" : "Pen";
   const verdict = !isOwnSlip || !allSettled || !myRank ? null
-    : myRank === 1 ? { title: "First past the post", pose: "win" as const }
-    : myRank <= 3 ? { title: "In the frame", pose: "laugh" as const }
-    : { title: "Also ran", pose: "lost" as const };
+    : myRank === 1 ? "First past the post"
+    : myRank <= 3 ? "In the frame"
+    : "Also ran";
 
   if (!ready) return <Loading label="Fetching the slip" />;
 
@@ -471,8 +470,7 @@ const Slip = () => {
 
                       {verdict && (
                         <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "18px -18px 0", padding: "12px 18px", background: myRank === 1 ? "var(--pink)" : "var(--ink)", color: myRank === 1 ? "var(--ink)" : "var(--cream)" }}>
-                          <MascotSlot pose={verdict.pose} size={96} style={{ margin: "-30px 0 -12px" }} />
-                          <span className="display" style={{ fontSize: 24, lineHeight: 1 }}>{verdict.title}</span>
+                          <span className="display" style={{ fontSize: 24, lineHeight: 1 }}>{verdict}</span>
                         </div>
                       )}
 

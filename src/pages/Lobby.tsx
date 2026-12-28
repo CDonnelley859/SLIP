@@ -195,7 +195,7 @@ const Lobby = () => {
   if (!scrum && !loadError) return <Loading label="Opening the Pen" />;
   if (!scrum) return (
     <div className="turf page-centre">
-      <Empty title="Couldn't open the Pen" pose="lost">{loadError}</Empty>
+      <Empty title="Couldn't open the Pen">{loadError}</Empty>
       <button onClick={() => navigate("/")} className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</button>
     </div>
   );

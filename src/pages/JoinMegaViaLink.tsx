@@ -24,7 +24,7 @@ const JoinMegaViaLink = () => {
 
   return (
     <div className="turf page-centre">
-      <Empty title="Couldn't join" pose="lost">{error}</Empty>
+      <Empty title="Couldn't join">{error}</Empty>
       <button onClick={() => navigate("/")} className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</button>
     </div>
   );

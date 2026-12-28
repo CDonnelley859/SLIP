@@ -37,7 +37,7 @@ const JoinViaLink = () => {
 
   return (
     <div className="turf page-centre">
-      <Empty title="Couldn't join" pose="lost">{status}</Empty>
+      <Empty title="Couldn't join">{status}</Empty>
       <button onClick={() => navigate("/")} className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</button>
     </div>
   );

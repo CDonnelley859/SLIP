@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { animate, useReducedMotion } from "framer-motion";
-import { MascotSlot, type MascotPose } from "./MascotSlot";
 
 export type StampKind = "WIN" | "PLACE" | "SHOW" | "OUT" | "PENDING" | "RUNNING" | "INKED" | "PICKED";
 
@@ -79,15 +78,13 @@ const Hoof = ({ i }: { i: number }) => (
 
 export const Loading = ({ label = "Loading" }: { label?: string }) => (
   <div className="turf page-centre" role="status">
-    <MascotSlot pose="gallop" size={150} />
     <div style={{ display: "flex", gap: 14, height: 50 }}>{[0, 1, 2, 3, 4].map(i => <Hoof key={i} i={i} />)}</div>
     <p className="label">{label}…</p>
   </div>
 );
 
-export const Empty = ({ title, children, pose = "sleep" }: { title: string; children?: ReactNode; pose?: MascotPose }) => (
+export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
   <div className="board drop-in" style={{ padding: "26px 20px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center" }}>
-    <MascotSlot pose={pose} size={120} />
     <p className="display" style={{ fontSize: 20, lineHeight: 1.05 }}>{title}</p>
     {children && <div style={{ fontSize: 15, lineHeight: 1.45, maxWidth: "30ch", opacity: 0.9 }}>{children}</div>}
   </div>
