@@ -7,7 +7,6 @@ import { getFriends } from "@/lib/friends";
 import { Empty } from "@/components/race/Bits";
 import { PageHead } from "@/components/race/PageHead";
 import { StatBoard, StatSkeleton } from "@/components/race/StatBoard";
-import { Silk } from "@/components/race/Silk";
 
 const FriendProfile = () => {
   const { friendUserId } = useParams();
@@ -41,10 +40,7 @@ const FriendProfile = () => {
       <PageHead title="The Form" back="Settings" to="/settings" />
 
       <main className="page">
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <Silk seed={friendUserId ?? ""} size={64} />
-          <h1 className="display" style={{ fontSize: 34, lineHeight: 1, overflowWrap: "anywhere" }}>{friendHandle}</h1>
-        </div>
+        <h1 className="display" style={{ fontSize: 40, lineHeight: 1, overflowWrap: "anywhere" }}>{friendHandle}</h1>
 
         {loading ? <StatSkeleton /> : !stats || stats.gamesPlayed === 0 ? <Empty title="No form yet">{friendHandle} hasn't finished a group yet.</Empty> : (
           <StatBoard stats={stats} />

@@ -2,7 +2,6 @@ import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { PageHead } from "@/components/race/PageHead";
-import { Silk } from "@/components/race/Silk";
 
 type Step = {
   number: number;
@@ -286,9 +285,7 @@ const HowToPlay = () => {
       <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: "var(--green-deep)", borderTop: "3px solid var(--ink)" }}>
         <div style={{ maxWidth: 480, margin: "0 auto", padding: "10px 20px calc(14px + env(safe-area-inset-bottom))" }}>
           <div className="lane" role="img" aria-label={`Step ${step + 1} of ${STEPS.length}`} style={{ marginBottom: 12 }}>
-            <motion.div style={{ position: "absolute", inset: "0 26px 0 0" }} animate={{ x: `${(step / (STEPS.length - 1)) * 100}%` }} transition={{ type: "spring", stiffness: 160, damping: 14 }}>
-              <Silk seed={3} size={26} />
-            </motion.div>
+            <motion.div className="lane-bar" initial={false} animate={{ scaleX: (step + 1) / STEPS.length }} transition={{ type: "spring", stiffness: 160, damping: 18 }} />
           </div>
           <div style={{ display: "flex", gap: 14 }}>
             {step > 0 && <button onClick={() => go("back")} className="btn-retro btn-ghost" style={{ flex: 1, fontSize: 16 }}>Back</button>}

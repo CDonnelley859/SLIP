@@ -15,7 +15,6 @@ import { CountUp, Empty, Loading, fitType } from "@/components/race/Bits";
 import { MascotSlot } from "@/components/race/MascotSlot";
 import { PageHead } from "@/components/race/PageHead";
 import { PickLines } from "@/components/race/PickLines";
-import { Silk } from "@/components/race/Silk";
 
 type LineStatus = "WIN" | "PLACE" | "SHOW" | "OUT" | "RUNNING" | "PENDING";
 type Line = {
@@ -413,7 +412,7 @@ const Slip = () => {
 
       <main className="page" style={{ paddingTop: 0, paddingBottom: readyToSend ? 170 : 72, gap: 16 }}>
         {/* ── WHOSE SLIP ── */}
-        <div style={{ minHeight: players.length > 1 ? 62 : 6, display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 2, opacity: printing ? 0 : 1, transition: "opacity 300ms" }}>
+        <div className="whose-row" style={{ minHeight: players.length > 1 ? 54 : 6, opacity: printing ? 0 : 1 }}>
           {players.length > 1 && players.map((p, i) => (
             <button
               key={p.userId}
@@ -424,12 +423,9 @@ const Slip = () => {
               }}
               aria-label={`${p.handle}'s slip`}
               aria-current={i === playerIdx ? "true" : undefined}
-              className="pressable"
-              style={{ width: 48, height: 48, flexShrink: 1, background: "none", border: 0, padding: 0, display: "grid", placeItems: "center", borderBottom: `4px solid ${i === playerIdx ? "var(--pink)" : "transparent"}` }}
+              className="display pressable whose"
             >
-              <motion.span animate={{ scale: i === playerIdx ? 1 : 0.74, y: i === playerIdx ? -3 : 2 }} transition={{ type: "spring", stiffness: 500, damping: 14 }}>
-                <Silk seed={p.userId} size={42} />
-              </motion.span>
+              {p.handle}
             </button>
           ))}
         </div>

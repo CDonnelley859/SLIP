@@ -449,9 +449,7 @@ const Spindle = () => {
   }) {
     return (
       <div className="ticket">
-        <div className="ticket-part ticket-top" style={{ padding: "34px 18px 18px" }}>
-          {/* the hole the spike goes through */}
-          <span aria-hidden="true" style={{ position: "absolute", top: 14, left: "50%", width: 16, height: 10, marginLeft: -8, borderRadius: "50%", background: "var(--ink)" }} />
+        <div className="ticket-part ticket-top" style={{ padding: "22px 18px 18px" }}>
           {o.badge && <span className="tag tag-hot" style={{ marginBottom: 10 }}>{o.badge}</span>}
           <h2 className="display" style={{ fontSize: fitType(o.title, 40, 300), lineHeight: 0.95, textWrap: "balance" }}>{o.title}</h2>
           <p className="meta" style={{ marginTop: 8 }}>{o.meta}</p>
@@ -540,18 +538,13 @@ const Spindle = () => {
 
       <main style={{ paddingBottom: 90 }}>
         {visibleItems.length === 0 ? (
-          <div className="page"><Empty title="Nothing on the spike yet">Finish a day's racing and send your slip here.</Empty></div>
+          <div className="page"><Empty title="No slips yet">Finish a day's racing and send your slip here.</Empty></div>
         ) : (
           <div style={{ position: "relative" }}>
-            {/* the spike */}
-            <svg aria-hidden="true" width="22" height="64" viewBox="0 0 22 64" style={{ position: "absolute", left: "50%", marginLeft: -11, top: 6, zIndex: 3, pointerEvents: "none" }}>
-              <path d="M11 2l5 16v44H6V18z" fill="#f5e8df" stroke="#1a1410" strokeWidth="2.5" strokeLinejoin="round" />
-              <path d="M11 6v54" stroke="#1a1410" strokeWidth="1.5" opacity=".35" />
-            </svg>
             <div
               ref={carouselRef}
               className="flex overflow-x-auto snap-x snap-mandatory"
-              style={{ scrollbarWidth: "none", padding: "50px 0 18px" }}
+              style={{ scrollbarWidth: "none", padding: "18px 0 18px" }}
               onScroll={onCarouselScroll}
             >
               {visibleItems.map((item) => {
@@ -566,11 +559,9 @@ const Spindle = () => {
                       animate={{ y: 0 }}
                       transition={{ type: "spring", stiffness: 230, damping: 17, delay: 0.15 }}
                     >
-                      <div className="sway" style={{ animationDelay: isNew ? "0.5s" : undefined }}>
                         {item.kind === "mega-summary"
                           ? renderMegaSummaryCard(item.data, isFlipped, expandedMegas.has(item.data.megaSlipId))
                           : renderSlipCard(item.data, isFlipped, item.kind === "mega-track" ? `Part of ${item.groupName}` : undefined)}
-                      </div>
                     </motion.div>
                   </div>
                 );

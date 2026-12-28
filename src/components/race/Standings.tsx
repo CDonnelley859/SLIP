@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
 import { CountUp } from "./Bits";
-import { Silk } from "./Silk";
 
 export type StandingsRow = { id: string; handle: string; points: number; wins: number; places: number; shows: number; picked?: boolean; isMe: boolean; action?: ReactNode };
 
-/** The table as a race: silks run toward the post, the leader sets the pace. */
+/** The table, with each row's bar running to its share of the leader's points. */
 export const Standings = ({ rows }: { rows: StandingsRow[] }) => {
   const best = Math.max(...rows.map(r => r.points), 1);
   return (
@@ -15,8 +14,9 @@ export const Standings = ({ rows }: { rows: StandingsRow[] }) => {
           key={r.id}
           layout="position"
           transition={{ type: "spring", stiffness: 260, damping: 22 }}
+          data-me={r.isMe}
           className="board-row lane-row"
-          style={{ padding: "12px 14px 9px", background: r.isMe ? "var(--pink)" : undefined, color: r.isMe ? "var(--ink)" : undefined }}
+          style={{ padding: "12px 14px", background: r.isMe ? "var(--pink)" : undefined, color: r.isMe ? "var(--ink)" : undefined }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span className="display" style={{ fontSize: 22, minWidth: 24 }}>{i + 1}</span>
@@ -33,13 +33,11 @@ export const Standings = ({ rows }: { rows: StandingsRow[] }) => {
           </div>
           <div className="lane" aria-hidden="true">
             <motion.div
-              style={{ position: "absolute", inset: "0 26px 0 0" }}
-              initial={{ x: "0%" }}
-              animate={{ x: `${(r.points / best) * 100}%` }}
-              transition={{ type: "spring", stiffness: 38, damping: 11, delay: 0.25 + i * 0.08 }}
-            >
-              <Silk seed={r.id} size={26} />
-            </motion.div>
+              className="lane-bar"
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: Math.max(r.points, 0) / best }}
+              transition={{ type: "spring", stiffness: 60, damping: 14, delay: 0.2 + i * 0.07 }}
+            />
           </div>
         </motion.li>
       ))}

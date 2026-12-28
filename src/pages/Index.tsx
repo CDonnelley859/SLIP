@@ -15,7 +15,6 @@ import { motion } from "framer-motion";
 import { Clock, Empty, Stamp, fitType, timeLeft } from "@/components/race/Bits";
 import { CodeInput } from "@/components/race/CodeInput";
 import { MascotSlot } from "@/components/race/MascotSlot";
-import { RaceScene, skyNow } from "@/components/race/RaceScene";
 import { Wordmark } from "@/components/race/Wordmark";
 import { useNavigate } from "react-router-dom";
 
@@ -467,7 +466,7 @@ const Index = () => {
     }
   }
 
-  const sky = skyNow();
+  const today = new Date(now);
   const field = (label: string, value: string, set: (v: string) => void, max: number, focus = false) => (
     <label style={{ display: "block" }}>
       <span className="label-sm">{label}</span>
@@ -489,19 +488,20 @@ const Index = () => {
 
   return (
     <div className="turf">
-      {/* ── THE COURSE ── */}
-      <header style={{ position: "relative", height: 306, overflow: "hidden", background: sky.sky, borderBottom: "3px solid var(--ink)" }}>
-        <RaceScene sky={sky} />
-        <div style={{ position: "relative", height: "100%", maxWidth: 480, margin: "0 auto", padding: "14px 18px" }}>
+      {/* ── MASTHEAD ── */}
+      <header className="masthead">
+        <div className="masthead-in">
           <nav style={{ display: "flex", justifyContent: "space-between" }}>
             <Link to="/spindle" className="btn-retro btn-paper btn-small">Spindle</Link>
             <Link to="/settings" className="btn-retro btn-paper btn-small">Settings</Link>
           </nav>
-          <div style={{ textAlign: "center", marginTop: 26 }}>
-            <Wordmark size={104} colour={sky.title} />
-          </div>
-          <div style={{ position: "absolute", left: 0, right: 0, bottom: 4, display: "flex", justifyContent: "center" }}>
-            <MascotSlot pose="idle" size={140} />
+          <Wordmark size="min(35.5vw, 164px)" />
+          <div className="masthead-foot">
+            <p className="display" style={{ fontSize: "min(24px, 6vw)", lineHeight: 1, whiteSpace: "nowrap" }}>
+              {today.toLocaleDateString("en-GB", { weekday: "long" })}<br />
+              {today.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}
+            </p>
+            <MascotSlot pose="idle" size={150} />
           </div>
         </div>
       </header>

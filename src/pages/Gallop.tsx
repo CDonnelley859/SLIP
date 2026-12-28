@@ -10,7 +10,6 @@ import {
 import { toast } from "sonner";
 import { Clock, Empty, Loading, Stamp, timeLeft } from "@/components/race/Bits";
 import { PageHead } from "@/components/race/PageHead";
-import { Silk } from "@/components/race/Silk";
 import { motion } from "framer-motion";
 
 type Horse = { id: string; number: number; name: string; jockey: string | null; trainer: string | null; owner: string | null; form: string | null; lbs: number | null; odds: string | null };
@@ -362,13 +361,6 @@ const Gallop = () => {
                     }}
                   >
                     <span className="display" style={{ alignSelf: "stretch", display: "grid", placeItems: "center", width: 40, margin: "-9px 0", fontSize: 24, background: selected ? "var(--pink)" : "var(--cream)", color: "var(--ink)", borderRight: "3px solid var(--ink)" }}>{h.number}</span>
-                    <motion.span
-                      animate={selected ? { y: [0, -13, 0, -4, 0], scaleY: [0.8, 1.15, 0.82, 1.04, 1], rotate: [0, -9, 0, 3, 0] } : { y: 0, scaleY: 1, rotate: 0 }}
-                      transition={{ duration: 0.6 }}
-                      style={{ transformOrigin: "50% 100%" }}
-                    >
-                      <Silk seed={h.number + currentRace.raceNumber * 3} size={46} />
-                    </motion.span>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span className="display" style={{ display: "block", fontSize: 18, lineHeight: 1.05, overflowWrap: "anywhere" }}>{h.name}</span>
                       {details.length > 0 && (
