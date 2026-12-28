@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 
 // Shown on invite-link pages when the visitor has no display name yet.
-export const HandlePrompt = ({ title = "WHAT DO THEY CALL YOU?" }: { title?: string }) => {
+export const HandlePrompt = ({ title = "What do they call you?" }: { title?: string }) => {
   const { setHandle } = useAuth();
   const [value, setValue] = useState("");
 
@@ -12,35 +12,11 @@ export const HandlePrompt = ({ title = "WHAT DO THEY CALL YOU?" }: { title?: str
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: "var(--green)" }}>
-      <form onSubmit={submit} style={{ width: "100%", maxWidth: 320 }}>
-        <p className="label" style={{ color: "var(--cream)", textAlign: "center", marginBottom: 16 }}>{title}</p>
-        <input
-          autoFocus
-          value={value}
-          onChange={e => setValue(e.target.value)}
-          placeholder="YOUR NAME"
-          maxLength={30}
-          className="mono"
-          style={{
-            width: "100%", border: "3px solid rgba(245,232,223,0.35)", background: "transparent",
-            padding: "14px", fontSize: 14, letterSpacing: "0.14em", textTransform: "uppercase",
-            color: "var(--cream)", outline: "none",
-          }}
-        />
-        <button
-          type="submit"
-          disabled={!value.trim()}
-          className="display"
-          style={{
-            width: "100%", padding: 16, fontSize: 18, border: 0, textTransform: "uppercase",
-            cursor: "pointer",
-            background: value.trim() ? "var(--cream)" : "rgba(245,232,223,0.25)",
-            color: value.trim() ? "var(--ink)" : "rgba(245,232,223,0.5)",
-          }}
-        >
-          JOIN
-        </button>
+    <div className="turf page-centre">
+      <form onSubmit={submit} className="board drop-in" style={{ width: "100%", maxWidth: 360, padding: 20, display: "flex", flexDirection: "column", gap: 18 }}>
+        <h1 className="display" style={{ fontSize: 24, lineHeight: 1.05 }}>{title}</h1>
+        <input autoFocus aria-label="Your name" value={value} onChange={e => setValue(e.target.value)} placeholder="Your name" maxLength={30} className="field" />
+        <button type="submit" disabled={!value.trim()} className="btn-retro btn-hot">Join group</button>
       </form>
     </div>
   );

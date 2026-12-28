@@ -6,6 +6,9 @@ import {
   doc, getDoc, getDocs, collection, query, where, deleteDoc, onSnapshot, updateDoc,
 } from "firebase/firestore";
 import { toast } from "sonner";
+import { Clock, Empty, Loading, Stamp, fitType } from "@/components/race/Bits";
+import { PageHead } from "@/components/race/PageHead";
+import { Standings } from "@/components/race/Standings";
 import { saveCrew } from "@/lib/crews";
 import { addFriend, getFriends } from "@/lib/friends";
 
@@ -189,361 +192,139 @@ const Lobby = () => {
     }
   }
 
+  if (!scrum && !loadError) return <Loading label="Opening the Pen" />;
   if (!scrum) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--green)", padding: "32px 24px" }}>
-      {loadError ? (
-        <div style={{ textAlign: "center", maxWidth: 320 }}>
-          <p className="label" style={{ color: "var(--pink)", marginBottom: 16 }}>⚠ {loadError}</p>
-          <button
-            onClick={() => navigate("/")}
-            className="label"
-            style={{ background: "transparent", border: "2px solid var(--cream)", color: "var(--cream)", padding: "10px 20px", cursor: "pointer" }}
-          >
-            ← BACK TO PADDOCK
-          </button>
-        </div>
-      ) : (
-        <p className="label" style={{ color: "var(--cream)", opacity: 0.8 }}>Loading…</p>
-      )}
+    <div className="turf page-centre">
+      <Empty title="Couldn't open the Pen">{loadError}</Empty>
+      <button onClick={() => navigate("/")} className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</button>
     </div>
   );
 
   const picksLocked = countdown === "PICKS LOCKED";
+  const allPicked = card?.raceCount > 0 && pickRows.filter(p => p.userId === userId).length >= card.raceCount;
+  const submitted = new Set(pickRows.map(p => p.userId));
 
   return (
-    <div className="min-h-screen halftone-bg" style={{ background: "var(--green)" }}>
+    <div className="turf">
+      <PageHead title="The Pen" back="Paddock" to="/" />
 
-      {/* ── HEADER ── */}
-      <header style={{ background: "var(--green)", borderBottom: "3px solid rgba(245,232,223,0.3)", padding: "16px 18px 14px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-          <Link to="/" className="label" style={{ color: "var(--cream)", textDecoration: "none" }}>← PADDOCK</Link>
-          <span className="display" style={{ fontSize: 22, color: "var(--cream)" }}>THE PEN</span>
-          <div style={{ width: 60 }} />
-        </div>
-        <div style={{ textAlign: "center" }}>
-          <div className="display" style={{ fontSize: 32, color: "var(--cream)", lineHeight: 1 }}>{scrum.name}</div>
-        </div>
-      </header>
-
-      <main style={{ padding: "18px 18px 80px", maxWidth: 480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
-
-        {/* Mega Slip banner */}
+      <main className="page">
         {scrum.megaSlipId && (
-          <button
-            onClick={() => navigate(`/mega/${scrum.megaSlipId}/hub`)}
-            style={{
-              width: "100%", textAlign: "left", background: "var(--ink)", border: "3px solid var(--cream)",
-              padding: "10px 14px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between",
-            }}
-          >
-            <span className="label-sm" style={{ color: "var(--cream)", opacity: 0.7 }}>PART OF MEGA GROUP</span>
-            <span className="label" style={{ color: "var(--cream)", textDecoration: "underline" }}>VIEW HUB →</span>
+          <button onClick={() => navigate(`/mega/${scrum.megaSlipId}/hub`)} className="btn-retro btn-paper" style={{ justifyContent: "space-between", fontSize: 14 }}>
+            <span>Part of a mega group</span><span>View hub</span>
           </button>
         )}
 
-        {/* ── VENUE + ACTIONS ── */}
-        <div style={{ border: "3px solid rgba(245,232,223,0.3)", background: "var(--green)", color: "var(--cream)" }}>
-          {/* Venue info */}
-          <div style={{ padding: "14px 16px 12px" }}>
-            <div className="display" style={{ fontSize: 30, lineHeight: 1, marginBottom: 6 }}>{card?.trackName ?? "—"}</div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <div className="mono" style={{ fontSize: 10, opacity: 0.8 }}>
-                {[
-                  card?.raceCount ? `${card.raceCount} RACES` : null,
-                  card?.postTime ? new Date(card.postTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null,
-                  card?.isVirtual ? "VIRTUAL" : null,
-                ].filter(Boolean).join(" · ")}
-              </div>
-              {/* Countdown — prominent if picks are still open */}
-              {countdown && (
-                <div style={{ textAlign: "right", flexShrink: 0 }}>
-                  {picksLocked ? (
-                    <span className="mono" style={{ fontSize: 9, opacity: 0.8 }}>UNDERWAY</span>
-                  ) : (
-                    <div className="display" style={{ fontSize: 24, lineHeight: 1, color: "var(--pink)" }}>
-                      {countdown}
-                    </div>
-                  )}
-                </div>
+        {/* ── THE CARD ── */}
+        <div className="ticket drop-in">
+          <div className="ticket-part ticket-top">
+            <h1 className="display" style={{ fontSize: fitType(scrum.name, 40, 310), lineHeight: 0.95, textWrap: "balance" }}>{scrum.name}</h1>
+            <p className="meta" style={{ marginTop: 10 }}>
+              {[
+                card?.trackName,
+                card?.raceCount ? `${card.raceCount} RACES` : null,
+                card?.postTime ? new Date(card.postTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null,
+                card?.isVirtual ? "VIRTUAL" : null,
+              ].filter(Boolean).join(" · ")}
+            </p>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "18px 0 16px", minHeight: 44 }}>
+              <span className="label">{picksLocked ? "Racing now" : "First race in"}</span>
+              {picksLocked ? <Stamp kind="RUNNING" delay={300} /> : countdown && <Clock value={countdown} size={30} />}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {/* the pink button is always the next thing to do */}
+              {allPicked ? (
+                <>
+                  <button onClick={() => navigate(`/scrum/${id}/slip`)} className="btn-retro btn-hot">Show slips</button>
+                  <button onClick={() => navigate(`/scrum/${id}/gallop`)} className="btn-retro btn-ghost" style={{ fontSize: 16 }}>Change picks</button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => navigate(`/scrum/${id}/gallop`)} className="btn-retro btn-hot">{picksLocked ? "Pick open races" : "Start picking"}</button>
+                  <button onClick={() => navigate(`/scrum/${id}/slip`)} className="btn-retro btn-ghost" style={{ fontSize: 16 }}>Show slips</button>
+                </>
               )}
             </div>
           </div>
-
-          {/* Action buttons */}
-          <div style={{ padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
-            <button
-              onClick={() => navigate(`/scrum/${id}/gallop`)}
-              className="btn-retro"
-              style={{
-                width: "100%", background: "var(--pink)", color: "var(--ink)",
-                border: "3px solid var(--ink)", boxShadow: "4px 4px 0 var(--ink)",
-                fontSize: 18, letterSpacing: "0.06em",
-              }}
-            >
-              {picksLocked ? "PICK OPEN RACES →" : "START PICKING →"}
-            </button>
-            <button
-              onClick={() => navigate(`/scrum/${id}/slip`)}
-              className="btn-retro"
-              style={{
-                width: "100%", background: "transparent", color: "var(--cream)",
-                border: "3px solid rgba(245,232,223,0.4)", boxShadow: "none",
-                fontSize: 18, letterSpacing: "0.06em",
-              }}
-            >
-              SHOW SLIPS
-            </button>
-          </div>
-        </div>
-
-        {/* ── JOIN CODE — compact ── */}
-        <div style={{ border: "3px solid rgba(245,232,223,0.3)", padding: "10px 14px", display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center" }}>
-          <span className="mono" style={{ fontSize: 9, opacity: 0.8, color: "var(--cream)", letterSpacing: "0.14em" }}>JOIN CODE</span>
-          <span className="display" style={{ fontSize: 22, letterSpacing: "0.16em", color: "var(--cream)", textAlign: "center" }}>{scrum.joinCode}</span>
-          <div style={{ display: "flex", gap: 14, justifyContent: "flex-end" }}>
-            <button onClick={handleCopyCode} className="label-sm" style={{ background: "transparent", border: 0, color: "var(--cream)", cursor: "pointer", textDecoration: "underline", opacity: 0.7 }}>
-              COPY
-            </button>
-            <button onClick={handleShare} className="label-sm" style={{ background: "transparent", border: 0, color: "var(--cream)", cursor: "pointer", textDecoration: "underline", opacity: 0.7 }}>
-              SHARE
-            </button>
+          <div className="ticket-part ticket-bottom" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "14px 18px 18px" }}>
+            <div>
+              <div className="meta">JOIN CODE</div>
+              <div className="display" style={{ fontSize: 26, letterSpacing: "0.1em", lineHeight: 1.1 }}>{scrum.joinCode}</div>
+            </div>
+            <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+              <button onClick={handleCopyCode} className="label link">Copy</button>
+              <button onClick={handleShare} className="btn-retro btn-paper btn-small">Share</button>
+            </div>
           </div>
         </div>
 
         {/* ── STANDINGS ── */}
-        {(() => {
-          const submittedSet = new Set(pickRows.map(p => p.userId));
-          return (
-            <div>
-              <span className="label" style={{ color: "var(--cream)", display: "block", marginBottom: 10 }}>STANDINGS</span>
-              {leaderboard.length === 0 ? (
-                <div style={{ border: "3px solid rgba(245,232,223,0.3)", padding: 24, textAlign: "center" }}>
-                  <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>No players yet.</p>
-                </div>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-                  {leaderboard.map((row, i) => {
-                    const isMe = row.userId === userId;
-                    const hasPicked = submittedSet.has(row.userId);
-                    return (
-                      <div
-                        key={row.userId}
-                        style={{
-                          border: "3px solid rgba(245,232,223,0.3)",
-                          borderBottom: i < leaderboard.length - 1 ? "1.5px solid rgba(245,232,223,0.2)" : "3px solid rgba(245,232,223,0.3)",
-                          padding: "12px 16px",
-                          background: isMe ? "var(--pink)" : "transparent",
-                          color: isMe ? "var(--ink)" : "var(--cream)",
-                          display: "flex", alignItems: "center", gap: 12,
-                        }}
-                      >
-                        <span className="display" style={{ fontSize: 28, lineHeight: 1, minWidth: 32, opacity: 0.5 }}>{i + 1}</span>
-                        <div style={{ flex: 1 }}>
-                          <div className="display" style={{ fontSize: 18, lineHeight: 1 }}>{row.handle}</div>
-                          <div className="mono" style={{ fontSize: 10, marginTop: 4, opacity: 0.8 }}>
-                            {hasPicked
-                              ? `${row.wins}W · ${row.places}P · ${row.shows}S`
-                              : "NOT PICKED YET"}
-                          </div>
-                        </div>
-                        {!isMe && (
-                          <button
-                            onClick={() => !friendIds.has(row.userId) && handleAddFriend(row.userId, row.handle)}
-                            className="label-sm"
-                            style={{
-                              background: "transparent", border: 0,
-                              color: "var(--cream)",
-                              opacity: friendIds.has(row.userId) ? 0.35 : 0.6,
-                              cursor: friendIds.has(row.userId) ? "default" : "pointer",
-                              flexShrink: 0, padding: "4px 0 4px 8px",
-                            }}
-                          >
-                            {friendIds.has(row.userId) ? "✓" : "+ FRIEND"}
-                          </button>
-                        )}
-                        <div className="display" style={{ fontSize: 32, lineHeight: 1 }}>
-                          {row.points}<span style={{ fontSize: 12, marginLeft: 4, opacity: 0.6 }}>PTS</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })()}
+        <section>
+          <h2 className="display" style={{ fontSize: 22, marginBottom: 12 }}>Standings</h2>
+          {leaderboard.length === 0 ? <Empty title="No players yet">Share the join code to fill the stalls.</Empty> : (
+            <Standings rows={leaderboard.map(row => ({
+              ...row, id: row.userId, isMe: row.userId === userId, picked: submitted.has(row.userId),
+              action: row.userId === userId ? undefined : friendIds.has(row.userId)
+                ? <span className="label-sm" aria-label="Friend">✓</span>
+                : <button onClick={() => handleAddFriend(row.userId, row.handle)} className="label-sm link" aria-label={`Save ${row.handle} as a friend`}>+ Friend</button>,
+            }))} />
+          )}
+        </section>
 
         {/* ── HOST SETTINGS ── */}
-        {userId === scrum.hostId ? (
-          <div style={{ border: "3px solid rgba(245,232,223,0.25)", background: "var(--green)" }}>
-            {/* Header — tap to toggle */}
-            <button
-              onClick={() => setShowHostSettings(s => !s)}
-              style={{
-                width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
-                background: "transparent", border: 0, cursor: "pointer", padding: "12px 14px",
-              }}
-            >
-              <span className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>HOST SETTINGS</span>
-              <span className="mono" style={{ color: "var(--cream)", opacity: 0.8, fontSize: 14 }}>
-                {showHostSettings ? "▲" : "▼"}
-              </span>
-            </button>
-            {showHostSettings && (
-              <>
-                <div style={{ borderTop: "1px solid rgba(245,232,223,0.15)", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px" }}>
-                  <span className="label" style={{ color: "var(--cream)" }}>Horse Data</span>
-                  <button
-                    onClick={handleToggleDetails}
-                    disabled={togglingDetails}
-                    style={{
-                      border: "2px solid rgba(245,232,223,0.5)",
-                      background: (scrum.showDetails ?? false) ? "var(--cream)" : "transparent",
-                      color: (scrum.showDetails ?? false) ? "var(--ink)" : "var(--cream)",
-                      fontWeight: 700, fontSize: 9, letterSpacing: "0.14em",
-                      textTransform: "uppercase", padding: "6px 10px", cursor: "pointer",
-                      opacity: togglingDetails ? 0.4 : 1,
-                    }}
-                  >
-                    {(scrum.showDetails ?? false) ? "FULL CARD" : "NAME ONLY"}
-                  </button>
-                </div>
-                <div style={{ borderTop: "1px solid rgba(245,232,223,0.15)", padding: "4px 14px" }}>
-                  <Link
-                    to={`/scrum/${id}/host-results`}
-                    className="label"
-                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", color: "var(--cream)", textDecoration: "none", padding: "10px 0" }}
-                  >
-                    <span>Enter Results</span>
-                    <span style={{ opacity: 0.5 }}>→</span>
+        <section className="board">
+          {userId === scrum.hostId ? (
+            <>
+              <button onClick={() => setShowHostSettings(s => !s)} aria-expanded={showHostSettings} className="label"
+                style={{ width: "100%", display: "flex", justifyContent: "space-between", background: "none", border: 0, color: "inherit", cursor: "pointer", padding: "14px 16px" }}>
+                <span>Host settings</span><span aria-hidden="true">{showHostSettings ? "−" : "+"}</span>
+              </button>
+              {showHostSettings && (
+                <div className="animate-fade-in">
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 16px", borderTop: "2px solid rgba(245,232,223,0.12)" }}>
+                    <span>Horse data</span>
+                    <button onClick={handleToggleDetails} disabled={togglingDetails} className="btn-retro btn-paper btn-small">{(scrum.showDetails ?? false) ? "Full card" : "Name only"}</button>
+                  </div>
+                  <Link to={`/scrum/${id}/host-results`} style={{ display: "flex", justifyContent: "space-between", padding: "14px 16px", borderTop: "2px solid rgba(245,232,223,0.12)" }}>
+                    <span>Enter results</span><span aria-hidden="true">→</span>
                   </Link>
                 </div>
-              </>
-            )}
-          </div>
-        ) : (
-          <div style={{ border: "3px solid rgba(245,232,223,0.25)", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px" }}>
-            <span className="label" style={{ color: "var(--cream)" }}>Horse Data</span>
-            <span className="label-sm" style={{ opacity: 0.8, color: "var(--cream)" }}>
-              {(scrum.showDetails ?? false) ? "FULL CARD" : "NAME ONLY"}
-            </span>
-          </div>
-        )}
-
-        {/* ── SAVE AS CREW ── */}
-        {crewSaved ? (
-          <p className="label-sm" style={{ textAlign: "center", color: "var(--cream)", opacity: 0.8, padding: "12px 0" }}>
-            ✓ CREW SAVED
-          </p>
-        ) : showSaveCrew ? (
-          <div style={{ border: "3px solid rgba(245,232,223,0.25)", background: "var(--green)", padding: "14px" }}>
-            <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginBottom: 10 }}>
-              SAVE {members.length} PLAYERS AS A CREW
-            </p>
-            <input
-              autoFocus
-              value={crewName}
-              onChange={e => setCrewName(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && handleSaveCrew()}
-              placeholder="CREW NAME"
-              maxLength={30}
-              className="mono"
-              style={{
-                width: "100%", background: "transparent",
-                border: 0, borderBottom: "1.5px solid rgba(245,232,223,0.4)",
-                color: "var(--cream)", fontSize: 15, padding: "6px 0",
-                outline: "none", letterSpacing: "0.08em", textTransform: "uppercase",
-                marginBottom: 14, boxSizing: "border-box",
-              }}
-            />
-            <div style={{ display: "flex", gap: 8 }}>
-              <button
-                onClick={() => { setShowSaveCrew(false); setCrewName(""); }}
-                className="label-sm"
-                style={{
-                  flex: 1, background: "transparent",
-                  border: "1.5px solid rgba(245,232,223,0.4)", color: "var(--cream)",
-                  padding: "8px", cursor: "pointer",
-                }}
-              >
-                CANCEL
-              </button>
-              <button
-                onClick={handleSaveCrew}
-                disabled={savingCrew || !crewName.trim()}
-                className="label-sm"
-                style={{
-                  flex: 1, background: "var(--cream)",
-                  border: "1.5px solid var(--ink)", color: "var(--ink)",
-                  padding: "8px", cursor: "pointer", fontWeight: 700,
-                  opacity: (savingCrew || !crewName.trim()) ? 0.4 : 1,
-                }}
-              >
-                {savingCrew ? "SAVING…" : "SAVE CREW"}
-              </button>
+              )}
+            </>
+          ) : (
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "14px 16px" }}>
+              <span>Horse data</span><span>{(scrum.showDetails ?? false) ? "Full card" : "Name only"}</span>
             </div>
-          </div>
-        ) : (
-          <button
-            onClick={() => setShowSaveCrew(true)}
-            className="label"
-            style={{
-              border: "2px dashed rgba(245,232,223,0.35)", background: "transparent",
-              color: "var(--cream)", padding: "12px", width: "100%",
-              cursor: "pointer", opacity: 0.5,
-            }}
-          >
-            SAVE AS CREW
-          </button>
-        )}
+          )}
+        </section>
 
-        {/* ── LEAVE ── */}
-        {confirmLeave ? (
-          <div style={{ border: "3px solid rgba(245,232,223,0.35)", background: "var(--green)", padding: "14px" }}>
-            <p className="label" style={{ textAlign: "center", marginBottom: 12, color: "var(--cream)" }}>
-              Are you sure you want to leave?
-            </p>
+        {/* ── CREW / LEAVE ── */}
+        {crewSaved ? <p className="label" role="status" style={{ textAlign: "center" }}>✓ Crew saved</p> : showSaveCrew ? (
+          <div className="board drop-in" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+            <label>
+              <span className="label-sm">Name this crew of {members.length}</span>
+              <input autoFocus value={crewName} onChange={e => setCrewName(e.target.value)} onKeyDown={e => e.key === "Enter" && handleSaveCrew()} maxLength={30} className="field" />
+            </label>
             <div style={{ display: "flex", gap: 10 }}>
-              <button
-                onClick={() => setConfirmLeave(false)}
-                className="display"
-                style={{
-                  flex: 1, border: "3px solid rgba(245,232,223,0.35)", background: "transparent",
-                  fontSize: 14, letterSpacing: "0.06em", textTransform: "uppercase",
-                  color: "var(--cream)", padding: "10px", cursor: "pointer",
-                }}
-              >
-                CANCEL
-              </button>
-              <button
-                onClick={handleLeave}
-                disabled={leaving}
-                className="display"
-                style={{
-                  flex: 1, border: "3px solid var(--ink)", background: "var(--pink)",
-                  fontSize: 14, letterSpacing: "0.06em", textTransform: "uppercase",
-                  color: "var(--cream)", padding: "10px", cursor: "pointer",
-                  opacity: leaving ? 0.4 : 1,
-                }}
-              >
-                {leaving ? "LEAVING…" : "YES, LEAVE"}
-              </button>
+              <button onClick={() => { setShowSaveCrew(false); setCrewName(""); }} className="btn-retro btn-ghost" style={{ fontSize: 14 }}>Cancel</button>
+              <button onClick={handleSaveCrew} disabled={savingCrew || !crewName.trim()} className="btn-retro btn-hot" style={{ fontSize: 14 }}>{savingCrew ? "Saving…" : "Save crew"}</button>
+            </div>
+          </div>
+        ) : null}
+        {confirmLeave ? (
+          <div className="board drop-in" style={{ padding: 16 }}>
+            <p style={{ textAlign: "center", marginBottom: 14 }}>Are you sure you want to leave?</p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button onClick={() => setConfirmLeave(false)} className="btn-retro btn-ghost" style={{ fontSize: 14 }}>Stay</button>
+              <button onClick={handleLeave} disabled={leaving} className="btn-retro btn-hot" style={{ fontSize: 14 }}>{leaving ? "Leaving…" : "Leave"}</button>
             </div>
           </div>
         ) : (
-          <button
-            onClick={() => setConfirmLeave(true)}
-            className="label"
-            style={{
-              border: "2px dashed rgba(245,232,223,0.35)", background: "transparent",
-              color: "var(--cream)", padding: "12px", width: "100%",
-              cursor: "pointer", opacity: 0.55, marginTop: 4,
-            }}
-          >
-            LEAVE GROUP
-          </button>
+          <div style={{ display: "flex", justifyContent: "space-around" }}>
+            {!crewSaved && !showSaveCrew && <button onClick={() => setShowSaveCrew(true)} className="label link">Save as crew</button>}
+            <button onClick={() => setConfirmLeave(true)} className="label link">Leave group</button>
+          </div>
         )}
-
       </main>
     </div>
   );

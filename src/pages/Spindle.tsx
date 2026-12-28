@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/firebase";
 import {
   collection, query, where, getDocs, doc, getDoc, updateDoc,
 } from "firebase/firestore";
 import { settleVirtualRaces } from "@/lib/virtualTrack";
+import { CountUp, Empty, Loading, fitType } from "@/components/race/Bits";
+import { PageHead } from "@/components/race/PageHead";
+import { PickLines } from "@/components/race/PickLines";
+import { Standings } from "@/components/race/Standings";
 
 type LineStatus = "WIN" | "PLACE" | "SHOW" | "OUT";
 type Line = {
@@ -101,36 +105,6 @@ function pointsFor(status: LineStatus): number {
   if (status === "SHOW") return 1;
   return 0;
 }
-
-const StampBadge = ({ status }: { status: LineStatus }) => {
-  if (status === "WIN") return <span className="stamp-win">WIN</span>;
-  if (status === "PLACE") return <span className="stamp-place">PLACE</span>;
-  if (status === "SHOW") return <span className="stamp-show">SHOW</span>;
-  return <span className="stamp-out">OUT</span>;
-};
-
-const ScallopTop = () => (
-  <svg viewBox="0 0 400 10" preserveAspectRatio="none" style={{ width: "100%", height: 10, display: "block", marginTop: -1 }}>
-    {Array.from({ length: 25 }).map((_, i) => (
-      <circle key={i} cx={8 + i * 16} cy={0} r="5" fill="var(--green)" stroke="rgba(245,232,223,0.4)" strokeWidth="1.5" />
-    ))}
-  </svg>
-);
-
-const ScallopBottom = () => (
-  <svg viewBox="0 0 400 10" preserveAspectRatio="none" style={{ width: "100%", height: 10, display: "block", marginBottom: -1, transform: "scaleY(-1)" }}>
-    {Array.from({ length: 25 }).map((_, i) => (
-      <circle key={i} cx={8 + i * 16} cy={0} r="5" fill="var(--green)" stroke="rgba(245,232,223,0.4)" strokeWidth="1.5" />
-    ))}
-  </svg>
-);
-
-const TicketNotches = () => (
-  <>
-    <div style={{ position: "absolute", left: -12, top: "50%", width: 22, height: 22, borderRadius: "50%", background: "var(--green)", border: "3px solid rgba(245,232,223,0.4)", transform: "translateY(-50%)" }} />
-    <div style={{ position: "absolute", right: -12, top: "50%", width: 22, height: 22, borderRadius: "50%", background: "var(--green)", border: "3px solid rgba(245,232,223,0.4)", transform: "translateY(-50%)" }} />
-  </>
-);
 
 const Spindle = () => {
   const { userId } = useAuth();
@@ -463,476 +437,153 @@ const Spindle = () => {
     });
   }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const labelStyle: React.CSSProperties = {
-    fontSize: 9, letterSpacing: "0.18em",
-    textTransform: "uppercase", opacity: 0.65, color: "var(--cream)",
-  };
-
   const currentItem = visibleItems[visibleIdx];
   const currentKey = currentItem ? itemKey(currentItem) : "";
   const isCurrentFlipped = flipped.has(currentKey);
 
-  // ── Render a single/mega-track slip ticket ──────────────────────────────────
+  // ── The printed ticket shared by single slips, mega tracks and mega summaries ──
+  function renderTicket(o: {
+    title: string; meta: string; badge?: string; points: number; pointsLabel: string;
+    rank: number | null; rankLabel: string; members: number; extra?: React.ReactNode;
+    isFlipped: boolean; leaderboard: LeaderboardEntry[]; front: React.ReactNode;
+  }) {
+    return (
+      <div className="ticket">
+        <div className="ticket-part ticket-top" style={{ padding: "22px 18px 18px" }}>
+          {o.badge && <span className="tag tag-hot" style={{ marginBottom: 10 }}>{o.badge}</span>}
+          <h2 className="display" style={{ fontSize: fitType(o.title, 40, 300), lineHeight: 0.95, textWrap: "balance" }}>{o.title}</h2>
+          <p className="meta" style={{ marginTop: 8 }}>{o.meta}</p>
+          {o.extra}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginTop: 18 }}>
+            <div>
+              <div className="meta">{o.pointsLabel}</div>
+              <div className="display" style={{ fontSize: "clamp(42px, 14.3vw, 56px)", whiteSpace: "nowrap", lineHeight: 0.9 }}><CountUp value={o.points} /><span style={{ fontSize: 14, marginLeft: 6 }}>PTS</span></div>
+            </div>
+            {o.rank && (
+              <div style={{ textAlign: "right" }}>
+                <div className="meta">{o.rankLabel}</div>
+                <div className="display" style={{ fontSize: "clamp(42px, 14.3vw, 56px)", whiteSpace: "nowrap", lineHeight: 0.9, color: "var(--pink-ink)" }}>#{o.rank}<span style={{ fontSize: 14, marginLeft: 6, color: "var(--ink)" }}>OF {o.members}</span></div>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="ticket-part ticket-bottom" style={{ padding: "18px 18px 26px" }}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={o.isFlipped ? "table" : "picks"}
+              initial={{ rotateX: 88, opacity: 0.4 }} animate={{ rotateX: 0, opacity: 1 }} exit={{ rotateX: -88, opacity: 0.4 }}
+              transition={{ duration: 0.17, ease: "easeOut" }}
+              style={{ transformPerspective: 900, transformOrigin: "50% 0" }}
+            >
+              {o.isFlipped ? (
+                <>
+                  <h3 className="display" style={{ fontSize: 18, marginBottom: 12 }}>Final standings</h3>
+                  <Standings rows={o.leaderboard.map(e => ({ ...e, id: e.userId }))} />
+                </>
+              ) : o.front}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+    );
+  }
+
   function renderSlipCard(s: CompletedSlip, isFlipped: boolean, badge?: string) {
     const dateStr = s.date
       ? new Date(s.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase()
       : "";
-    return (
-      <div style={{ position: "relative", zIndex: 1, background: "var(--green)", border: "3px solid rgba(245,232,223,0.4)", boxShadow: "6px 6px 0 var(--cream)" }}>
-        <ScallopTop />
-
-        {/* STUB */}
-        <div style={{ padding: "14px 20px 18px", borderBottom: "2px dashed rgba(245,232,223,0.35)", position: "relative" }}>
-          <TicketNotches />
-          {badge && (
-            <div className="label" style={{ textAlign: "center", fontSize: 9, letterSpacing: "0.2em", color: "var(--pink)", marginBottom: 4 }}>
-              {badge}
-            </div>
-          )}
-          <div className="display" style={{ fontSize: 40, lineHeight: 0.9, textAlign: "center", marginBottom: 4, color: "var(--cream)" }}>
-            {s.trackName}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 10 }}>
-            <div className="perf" style={{ width: 30 }} />
-            <span className="mono" style={{ fontSize: 9, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--cream)", opacity: 0.8 }}>
-              {s.scrumName}{dateStr ? ` · ${dateStr}` : ""}
-            </span>
-            <div className="perf" style={{ width: 30 }} />
-          </div>
-          <div style={{ borderTop: "1px solid rgba(245,232,223,0.15)", paddingTop: 12, display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
-            <div>
-              <div className="label-sm" style={labelStyle}>TOTAL</div>
-              <div className="display" style={{ fontSize: 50, lineHeight: 0.85, color: "var(--pink)", textShadow: "2px 2px 0 rgba(245,232,223,0.4)" }}>
-                {s.totalPoints}
-                <span className="label" style={{ fontSize: 14, marginLeft: 6, opacity: 0.8, color: "var(--cream)", textShadow: "none" }}>PTS</span>
-              </div>
-            </div>
-            {s.rank && (
-              <div style={{ textAlign: "right" }}>
-                <div className="label-sm" style={labelStyle}>RANK</div>
-                <div className="display" style={{ fontSize: 50, lineHeight: 0.85, color: "var(--pink)", textShadow: "2px 2px 0 rgba(245,232,223,0.4)" }}>
-                  #{s.rank}
-                  <span className="label" style={{ fontSize: 14, marginLeft: 6, opacity: 0.8, color: "var(--cream)", textShadow: "none" }}>OF {s.totalMembers}</span>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* BODY */}
-        {isFlipped ? (
-          /* STANDINGS */
-          <div style={{ padding: "14px 18px 20px" }} className="animate-fade-in">
-            <div className="label" style={{ textAlign: "center", fontSize: 11, letterSpacing: "0.3em", marginBottom: 12, opacity: 0.8, color: "var(--cream)" }}>
-              FINAL STANDINGS
-            </div>
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              {s.leaderboard.map((entry, i) => (
-                <div
-                  key={entry.userId}
-                  style={{
-                    display: "flex", alignItems: "center", justifyContent: "space-between",
-                    padding: "10px 8px",
-                    background: entry.isMe ? "var(--pink)" : "var(--green)",
-                    border: entry.isMe ? "2px dashed var(--ink)" : "1px solid rgba(245,232,223,0.2)",
-                    marginBottom: 4,
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <span className="display" style={{ fontSize: 16, opacity: 0.45, color: entry.isMe ? "var(--ink)" : "var(--cream)" }}>#{i + 1}</span>
-                    <div>
-                      <div className="display" style={{ fontSize: 20, lineHeight: 0.9, color: entry.isMe ? "var(--ink)" : "var(--cream)" }}>
-                        {entry.handle}
-                        {entry.isMe && <span className="label-sm" style={{ fontSize: 11, opacity: 0.8, marginLeft: 6 }}>(YOU)</span>}
-                      </div>
-                      <div className="mono" style={{ fontSize: 10, marginTop: 3, opacity: 0.8, display: "flex", gap: 6, color: entry.isMe ? "var(--ink)" : "var(--cream)" }}>
-                        {entry.wins > 0 && <span>{entry.wins}W</span>}
-                        {entry.places > 0 && <span>{entry.places}P</span>}
-                        {entry.shows > 0 && <span>{entry.shows}S</span>}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="display" style={{ fontSize: 32, lineHeight: 0.85, color: i === 0 ? "var(--pink)" : entry.isMe ? "var(--ink)" : "var(--cream)" }}>
-                    {entry.points}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          /* PICKS */
-          <div style={{ padding: "14px 18px 20px", display: "flex", flexDirection: "column", gap: 10 }} className="animate-fade-in">
-            {s.lines.map((l, i) => {
-              const isOut = l.status === "OUT";
-              const offTimeStr = l.offTime
-                ? new Date(l.offTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                : null;
-              return (
-                <div
-                  key={i}
-                  style={{
-                    border: "1.5px solid rgba(245,232,223,0.25)",
-                    background: "var(--green)",
-                    padding: "10px 12px",
-                    opacity: isOut ? 0.5 : 1,
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                        <span className="mono" style={{
-                          background: "rgba(245,232,223,0.2)", color: "var(--cream)",
-                          fontSize: 9, letterSpacing: "0.18em", padding: "2px 6px",
-                          border: "1px solid rgba(245,232,223,0.3)",
-                        }}>
-                          RACE {String(l.raceNumber).padStart(2, "0")}
-                        </span>
-                        {offTimeStr && (
-                          <span className="mono" style={{ fontSize: 10, opacity: 0.8, color: "var(--cream)" }}>
-                            {offTimeStr}
-                          </span>
-                        )}
-                        <span className="mono" style={{ fontSize: 10, opacity: 0.7, marginLeft: "auto", color: "var(--cream)" }}>
-                          +{l.points} PTS
-                        </span>
-                      </div>
-                      <div
-                        className="display"
-                        style={{ fontSize: 16, lineHeight: 1, color: "var(--cream)", textDecoration: isOut ? "line-through" : "none" }}
-                      >
-                        {l.horseNumber}. {l.horseName}
-                      </div>
-                    </div>
-                    <div style={{ flexShrink: 0, paddingTop: 2, paddingLeft: 8 }}>
-                      <StampBadge status={l.status} />
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                    {(["first", "second", "third"] as const).map((pos, pi) => {
-                      const horse = l.podium[pos];
-                      return (
-                        <div
-                          key={pos}
-                          style={{
-                            flex: 1, border: "1.5px solid rgba(245,232,223,0.25)", padding: "5px 6px",
-                            textAlign: "center", background: "rgba(245,232,223,0.08)", opacity: 0.8,
-                          }}
-                        >
-                          <div style={{ fontWeight: 700, fontSize: 8, letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--cream)" }}>
-                            {["1ST", "2ND", "3RD"][pi]}
-                          </div>
-                          <div className="mono" style={{ fontSize: 10, marginTop: 2, color: "var(--cream)" }}>
-                            {horse ? `${horse.number}. ${horse.name.slice(0, 12)}` : "—"}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        <ScallopBottom />
-      </div>
-    );
+    return renderTicket({
+      title: s.trackName, meta: [s.scrumName, dateStr].filter(Boolean).join(" · "), badge,
+      points: s.totalPoints, pointsLabel: "TOTAL", rank: s.rank, rankLabel: "RANK", members: s.totalMembers,
+      isFlipped, leaderboard: s.leaderboard, front: <PickLines lines={s.lines} />,
+    });
   }
 
-  // ── Render mega summary card ────────────────────────────────────────────────
   function renderMegaSummaryCard(mega: MegaGroupSlip, isFlipped: boolean, isExpanded: boolean) {
-    return (
-      <div style={{ position: "relative", zIndex: 1, background: "var(--green)", border: "3px solid rgba(245,232,223,0.4)", boxShadow: "6px 6px 0 var(--cream)" }}>
-        <ScallopTop />
-
-        {/* STUB */}
-        <div style={{ padding: "14px 20px 18px", borderBottom: "2px dashed rgba(245,232,223,0.35)", position: "relative" }}>
-          <TicketNotches />
-          <div className="label" style={{ textAlign: "center", fontSize: 9, letterSpacing: "0.25em", color: "var(--pink)", marginBottom: 4 }}>
-            MEGA GROUP
-          </div>
-          <div className="display" style={{ fontSize: 34, lineHeight: 0.95, textAlign: "center", marginBottom: 10, color: "var(--cream)" }}>
-            {mega.groupName}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 10 }}>
-            <button
-              onClick={() => toggleExpand(mega.megaSlipId)}
-              className="mono"
-              style={{
-                background: "transparent", border: "1px solid rgba(245,232,223,0.35)",
-                color: "var(--cream)", cursor: "pointer",
-                fontSize: 9, letterSpacing: "0.12em", textTransform: "uppercase",
-                padding: "4px 10px", opacity: 0.75,
-              }}
-            >
-              {mega.tracks.length} TRACK{mega.tracks.length !== 1 ? "S" : ""} {isExpanded ? "▲" : "▼"}
-            </button>
-          </div>
-          <div style={{ borderTop: "1px solid rgba(245,232,223,0.15)", paddingTop: 12, display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
-            <div>
-              <div className="label-sm" style={labelStyle}>COMBINED TOTAL</div>
-              <div className="display" style={{ fontSize: 50, lineHeight: 0.85, color: "var(--pink)", textShadow: "2px 2px 0 rgba(245,232,223,0.4)" }}>
-                {mega.myTotalPoints}
-                <span className="label" style={{ fontSize: 14, marginLeft: 6, opacity: 0.8, color: "var(--cream)", textShadow: "none" }}>PTS</span>
-              </div>
-            </div>
-            {mega.overallRank && (
-              <div style={{ textAlign: "right" }}>
-                <div className="label-sm" style={labelStyle}>OVERALL RANK</div>
-                <div className="display" style={{ fontSize: 50, lineHeight: 0.85, color: "var(--pink)", textShadow: "2px 2px 0 rgba(245,232,223,0.4)" }}>
-                  #{mega.overallRank}
-                  <span className="label" style={{ fontSize: 14, marginLeft: 6, opacity: 0.8, color: "var(--cream)", textShadow: "none" }}>OF {mega.totalMembers}</span>
+    return renderTicket({
+      title: mega.groupName, meta: `${mega.tracks.length} TRACK${mega.tracks.length !== 1 ? "S" : ""}`, badge: "Mega group",
+      points: mega.myTotalPoints, pointsLabel: "COMBINED TOTAL", rank: mega.overallRank, rankLabel: "OVERALL RANK", members: mega.totalMembers,
+      extra: (
+        <button onClick={() => toggleExpand(mega.megaSlipId)} aria-expanded={isExpanded} className="label link">
+          {isExpanded ? "Put the track slips away" : "Fan out the track slips"}
+        </button>
+      ),
+      isFlipped, leaderboard: mega.leaderboard,
+      front: (
+        <div>
+          {mega.tracks.map((t, i) => (
+            <div key={t.scrumId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 0", borderTop: i ? "2px solid rgba(26,20,16,0.16)" : undefined }}>
+              <div style={{ minWidth: 0 }}>
+                <div className="display" style={{ fontSize: 18, lineHeight: 1.05 }}>{t.trackName}</div>
+                <div className="meta" style={{ marginTop: 4 }}>
+                  {t.myWins}W · {t.myPlaces}P · {t.myShows}S{t.myRank ? ` · #${t.myRank} OF ${t.totalMembers}` : ""}
                 </div>
               </div>
-            )}
-          </div>
+              <div className="display" style={{ fontSize: 28, color: "var(--pink-ink)" }}>{t.myPoints}</div>
+            </div>
+          ))}
         </div>
-
-        {/* BODY */}
-        {isFlipped ? (
-          /* STANDINGS — combined mega leaderboard */
-          <div style={{ padding: "14px 18px 20px" }} className="animate-fade-in">
-            <div className="label" style={{ textAlign: "center", fontSize: 11, letterSpacing: "0.3em", marginBottom: 12, opacity: 0.8, color: "var(--cream)" }}>
-              FINAL STANDINGS · MEGA GROUP
-            </div>
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              {mega.leaderboard.map((entry, i) => (
-                <div
-                  key={entry.userId}
-                  style={{
-                    display: "flex", alignItems: "center", justifyContent: "space-between",
-                    padding: "10px 8px",
-                    background: entry.isMe ? "var(--pink)" : "var(--green)",
-                    border: entry.isMe ? "2px dashed var(--ink)" : "1px solid rgba(245,232,223,0.2)",
-                    marginBottom: 4,
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <span className="display" style={{ fontSize: 16, opacity: 0.45, color: entry.isMe ? "var(--ink)" : "var(--cream)" }}>#{i + 1}</span>
-                    <div>
-                      <div className="display" style={{ fontSize: 20, lineHeight: 0.9, color: entry.isMe ? "var(--ink)" : "var(--cream)" }}>
-                        {entry.handle}
-                        {entry.isMe && <span className="label-sm" style={{ fontSize: 11, opacity: 0.8, marginLeft: 6 }}>(YOU)</span>}
-                      </div>
-                      <div className="mono" style={{ fontSize: 10, marginTop: 3, opacity: 0.8, display: "flex", gap: 6, color: entry.isMe ? "var(--ink)" : "var(--cream)" }}>
-                        {entry.wins > 0 && <span>{entry.wins}W</span>}
-                        {entry.places > 0 && <span>{entry.places}P</span>}
-                        {entry.shows > 0 && <span>{entry.shows}S</span>}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="display" style={{ fontSize: 32, lineHeight: 0.85, color: i === 0 ? "var(--pink)" : entry.isMe ? "var(--ink)" : "var(--cream)" }}>
-                    {entry.points}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          /* TRACK LIST — picks side */
-          <div style={{ padding: "14px 18px 20px", display: "flex", flexDirection: "column", gap: 8 }} className="animate-fade-in">
-            {mega.tracks.map((t) => (
-              <div
-                key={t.scrumId}
-                style={{
-                  border: "1.5px solid rgba(245,232,223,0.25)",
-                  background: "var(--green)",
-                  padding: "10px 12px",
-                }}
-              >
-                {/* Track name + rank */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
-                  <div className="display" style={{ fontSize: 16, color: "var(--cream)", lineHeight: 1 }}>
-                    {t.trackName}
-                  </div>
-                  {t.myRank && (
-                    <div className="mono" style={{ fontSize: 10, color: "var(--cream)", opacity: 0.8, flexShrink: 0, paddingLeft: 8 }}>
-                      #{t.myRank} OF {t.totalMembers}
-                    </div>
-                  )}
-                </div>
-                {/* W·P·S + pts */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div className="mono" style={{ fontSize: 11, color: "var(--cream)", opacity: 0.8, display: "flex", gap: 8 }}>
-                    {t.myWins > 0 && <span>{t.myWins}W</span>}
-                    {t.myPlaces > 0 && <span>{t.myPlaces}P</span>}
-                    {t.myShows > 0 && <span>{t.myShows}S</span>}
-                    {t.myWins === 0 && t.myPlaces === 0 && t.myShows === 0 && (
-                      <span style={{ opacity: 0.35 }}>NO PLACES</span>
-                    )}
-                  </div>
-                  <div className="display" style={{ fontSize: 24, lineHeight: 0.85, color: "var(--pink)" }}>
-                    {t.myPoints}
-                    <span className="label" style={{ fontSize: 11, marginLeft: 4, opacity: 0.8, color: "var(--cream)" }}>PTS</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <ScallopBottom />
-      </div>
-    );
+      ),
+    });
   }
+
+  if (loading) return <Loading label="Sorting the slips" />;
 
   return (
-    <div className="min-h-screen" style={{ background: "var(--green)" }}>
+    <div className="turf" style={{ overflowX: "clip" }}>
+      <PageHead
+        title="The Spindle"
+        right={currentItem && <button onClick={() => toggleFlip(currentKey)} className="label link">{isCurrentFlipped ? "Picks" : "Table"}</button>}
+      />
 
-      {/* ── HEADER ── */}
-      <header
-        className="sticky top-0 z-50"
-        style={{
-          background: "var(--green)", borderBottom: "3px solid rgba(245,232,223,0.25)",
-          padding: "14px 18px", display: "flex", alignItems: "center", justifyContent: "space-between",
-        }}
-      >
-        <Link to="/" className="label" style={{ color: "var(--cream)", textDecoration: "none" }}>
-          ← PADDOCK
-        </Link>
-        <span className="display" style={{ fontSize: 24, color: "var(--cream)" }}>THE SPINDLE</span>
-        <div style={{ minWidth: 70, textAlign: "right" }}>
-          {visibleItems.length > 0 && currentItem && (
-            <button
-              onClick={() => toggleFlip(currentKey)}
-              className="label"
-              style={{
-                background: "transparent", border: 0, cursor: "pointer",
-                color: "var(--cream)", textDecoration: "underline",
-              }}
-            >
-              {isCurrentFlipped ? "PICKS" : "STANDINGS"}
-            </button>
-          )}
-        </div>
-      </header>
-
-      <main style={{ paddingTop: 24, paddingBottom: 40 }}>
-        {loading ? null : visibleItems.length === 0 ? (
-          <div
-            style={{
-              margin: "0 18px", border: "3px solid rgba(245,232,223,0.25)",
-              padding: "32px", textAlign: "center", background: "var(--green)",
-            }}
-          >
-            <p style={{ fontWeight: 700, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--cream)" }}>
-              No completed slips yet.
-            </p>
-            <p style={{ fontWeight: 700, fontSize: 9, letterSpacing: "0.14em", textTransform: "uppercase", marginTop: 8, opacity: 0.5, color: "var(--cream)" }}>
-              Finish a Daily Gallop to see it here.
-            </p>
-          </div>
+      <main style={{ paddingBottom: 90 }}>
+        {visibleItems.length === 0 ? (
+          <div className="page"><Empty title="No slips yet">Finish a day's racing and send your slip here.</Empty></div>
         ) : (
-          <>
-            {/* dot indicators */}
-            {visibleItems.length > 1 && (
-              <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 12 }}>
-                {visibleItems.map((item, i) => (
-                  <div
-                    key={itemKey(item)}
-                    style={{
-                      width: item.kind === "mega-summary" ? 12 : 8,
-                      height: 8, borderRadius: item.kind === "mega-summary" ? 4 : "50%",
-                      border: "2px solid var(--cream)",
-                      background: i === visibleIdx ? "var(--cream)" : "transparent",
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-
+          <div style={{ position: "relative" }}>
             <div
               ref={carouselRef}
               className="flex overflow-x-auto snap-x snap-mandatory"
-              style={{ scrollbarWidth: "none", paddingBottom: 16 }}
+              style={{ scrollbarWidth: "none", padding: "18px 0 18px" }}
               onScroll={onCarouselScroll}
             >
               {visibleItems.map((item) => {
                 const key = itemKey(item);
                 const isFlipped = flipped.has(key);
-
+                const isNew = !!newScrumId && item.kind !== "mega-summary" && item.data.scrumId === newScrumId;
                 return (
-                  <div
-                    key={key}
-                    className="flex-shrink-0 snap-center"
-                    style={{ width: "100vw", display: "flex", justifyContent: "center", padding: "0 18px" }}
-                  >
+                  <div key={key} className="flex-shrink-0 snap-center" style={{ width: "100%", display: "flex", justifyContent: "center", padding: "0 20px" }}>
                     <motion.div
-                      style={{ position: "relative", width: "100%", maxWidth: 420 }}
-                      initial={
-                        newScrumId && (item.kind === "single" || item.kind === "mega-track") && item.data.scrumId === newScrumId
-                          ? { x: -(window.innerWidth + 100), opacity: 0 }
-                          : false
-                      }
-                      animate={{ x: 0, opacity: 1 }}
-                      transition={{ type: "spring", stiffness: 260, damping: 28, delay: 0.05 }}
+                      style={{ width: "100%", maxWidth: 440 }}
+                      initial={isNew ? { y: -window.innerHeight } : false}
+                      animate={{ y: 0 }}
+                      transition={{ type: "spring", stiffness: 230, damping: 17, delay: 0.15 }}
                     >
-                      {item.kind === "mega-summary"
-                        ? renderMegaSummaryCard(item.data, isFlipped, expandedMegas.has(item.data.megaSlipId))
-                        : item.kind === "mega-track"
-                          ? renderSlipCard(item.data, isFlipped, `PART OF ${item.groupName}`)
-                          : renderSlipCard(item.data, isFlipped)
-                      }
+                        {item.kind === "mega-summary"
+                          ? renderMegaSummaryCard(item.data, isFlipped, expandedMegas.has(item.data.megaSlipId))
+                          : renderSlipCard(item.data, isFlipped, item.kind === "mega-track" ? `Part of ${item.groupName}` : undefined)}
                     </motion.div>
                   </div>
                 );
               })}
             </div>
+            {visibleItems.length > 1 && <p className="meta" style={{ textAlign: "center" }}>SLIP {visibleIdx + 1} OF {visibleItems.length} · SWIPE FOR MORE</p>}
 
-          </>
-        )}
-      </main>
-
-      {/* fixed REMOVE — only for single slips, only on standings side */}
-      {(() => {
-        if (!currentItem || currentItem.kind !== "single") return null;
-        if (!isCurrentFlipped) return null;
-        const scrumId = currentItem.data.scrumId;
-        return (
-          <div style={{ position: "fixed", bottom: 24, left: 0, right: 0, display: "flex", justifyContent: "center", zIndex: 40 }}>
-            {confirmDelete === scrumId ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>REMOVE THIS SLIP?</span>
-                <button
-                  onClick={() => handleDelete(scrumId)}
-                  disabled={deleting}
-                  className="label-sm"
-                  style={{
-                    background: "transparent", border: "1px solid rgba(245,232,223,0.45)",
-                    color: "var(--cream)", padding: "3px 8px", cursor: "pointer",
-                    opacity: deleting ? 0.4 : 0.85,
-                  }}
-                >
-                  {deleting ? "…" : "YES"}
-                </button>
-                <button
-                  onClick={() => setConfirmDelete(null)}
-                  className="label-sm"
-                  style={{
-                    background: "transparent", border: 0,
-                    color: "var(--cream)", padding: "3px 0", cursor: "pointer", opacity: 0.45,
-                  }}
-                >
-                  CANCEL
-                </button>
+            {/* only single slips can be taken off, from the standings side */}
+            {currentItem?.kind === "single" && isCurrentFlipped && (
+              <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 12, marginTop: 10 }}>
+                {confirmDelete === currentItem.data.scrumId ? (
+                  <>
+                    <span>Remove this slip?</span>
+                    <button onClick={() => setConfirmDelete(null)} className="btn-retro btn-ghost btn-small">Keep</button>
+                    <button onClick={() => handleDelete(currentItem.data.scrumId)} disabled={deleting} className="btn-retro btn-hot btn-small">{deleting ? "Removing…" : "Remove"}</button>
+                  </>
+                ) : <button onClick={() => setConfirmDelete(currentItem.data.scrumId)} className="label link">Remove slip</button>}
               </div>
-            ) : (
-              <button
-                onClick={() => setConfirmDelete(scrumId)}
-                className="label-sm"
-                style={{
-                  background: "transparent", border: 0,
-                  color: "var(--cream)", cursor: "pointer",
-                  opacity: 0.25, padding: 0,
-                  textDecoration: "underline",
-                }}
-              >
-                REMOVE
-              </button>
             )}
           </div>
-        );
-      })()}
+        )}
+      </main>
     </div>
   );
 };

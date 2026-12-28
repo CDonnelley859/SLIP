@@ -10,6 +10,10 @@ import {
   doc, getDoc, getDocs, collection, query, where, onSnapshot, updateDoc,
 } from "firebase/firestore";
 import { toast } from "sonner";
+import { Confetti } from "@/components/race/Confetti";
+import { CountUp, Empty, Loading, fitType } from "@/components/race/Bits";
+import { PageHead } from "@/components/race/PageHead";
+import { PickLines } from "@/components/race/PickLines";
 
 type LineStatus = "WIN" | "PLACE" | "SHOW" | "OUT" | "RUNNING" | "PENDING";
 type Line = {
@@ -40,40 +44,6 @@ function pointsFor(status: LineStatus): number {
   return 0;
 }
 
-// ── File-local components ──
-
-const ScalloppedEdge = ({ side }: { side: "top" | "bottom" }) => (
-  <svg viewBox="0 0 400 8" preserveAspectRatio="none" style={{
-    position: "absolute" as const, left: 0, right: 0, width: "100%", height: 8, display: "block", zIndex: 4,
-    ...(side === "top" ? { top: 0, transform: "translateY(-1px)" } : { bottom: 0, transform: "translateY(1px) scaleY(-1)" }),
-  }}>
-    {Array.from({ length: 25 }).map((_, i) => (
-      <circle key={i} cx={8 + i * 16} cy={0} r={4} fill="var(--green)" stroke="rgba(245,232,223,0.4)" strokeWidth={1.5} />
-    ))}
-  </svg>
-);
-
-const Stamp = ({ kind }: { kind: string }) => {
-  const map: Record<string, { label: string; color: string; rot: number; dashed?: boolean; dim?: boolean }> = {
-    WIN:     { label: "WIN",     color: "var(--pink)",              rot: -8 },
-    PLACE:   { label: "PLACE",   color: "var(--cream)",             rot: -5 },
-    SHOW:    { label: "SHOW",    color: "var(--cream)",             rot: -3 },
-    OUT:     { label: "OUT",     color: "rgba(245,232,223,0.5)",    rot: 4, dashed: true, dim: true },
-    PENDING: { label: "PENDING", color: "rgba(245,232,223,0.4)",    rot: 0, dim: true },
-    RUNNING: { label: "NOW",     color: "var(--cream)",             rot: -4 },
-  };
-  const s = map[kind] ?? map.PENDING;
-  return (
-    <span className="display" style={{
-      display: "inline-block",
-      border: `2.5px ${s.dashed ? "dashed" : "solid"} ${s.color}`,
-      color: s.color, padding: "3px 10px 2px",
-      fontSize: 14, letterSpacing: ".06em", transform: `rotate(${s.rot}deg)`,
-      background: "transparent", opacity: s.dim ? 0.5 : 1, flexShrink: 0,
-    }}>{s.label}</span>
-  );
-};
-
 // ── Main component ──
 
 const Slip = () => {
@@ -100,19 +70,12 @@ const Slip = () => {
 
   // Print animation — randomly picks one of three receipt-feed styles.
   const printAnim = useMemo(() => {
-    const vh    = window.innerHeight;
-    const start = -(vh + 200);
-    const m1    = -Math.round(vh * 0.72);
-    const m2    = -Math.round(vh * 0.30);
-    const m15   = -Math.round(vh * 0.51);
-    const style = Math.floor(Math.random() * 3);
-    if (style === 0) {
-      return { yKeys: [start, 0] as number[], opKeys: [0, 1] as number[], times: [0, 1] as number[], duration: 1.8, ease: "easeOut" as const };
-    } else if (style === 1) {
-      return { yKeys: [start, m1, m1, m2, m2, 0] as number[], opKeys: [0, 1, 1, 1, 1, 1] as number[], times: [0, 0.22, 0.40, 0.64, 0.80, 1] as number[], duration: 2.4, ease: "linear" as const };
-    } else {
-      return { yKeys: [start, m1, m1, m15, m15, m2, m2, 0] as number[], opKeys: [0, 1, 1, 1, 1, 1, 1, 1] as number[], times: [0, 0.14, 0.27, 0.41, 0.54, 0.68, 0.81, 1] as number[], duration: 3.0, ease: "linear" as const };
-    }
+    const feeds = [
+      { y: ["-101%", "0%"], times: [0, 1], duration: 1.6 },
+      { y: ["-101%", "-66%", "-66%", "-28%", "-28%", "0%"], times: [0, 0.22, 0.36, 0.62, 0.76, 1], duration: 2.1 },
+      { y: ["-101%", "-72%", "-72%", "-48%", "-48%", "-24%", "-24%", "0%"], times: [0, 0.16, 0.28, 0.42, 0.54, 0.7, 0.8, 1], duration: 2.4 },
+    ];
+    return { ...feeds[Math.floor(Math.random() * feeds.length)], ease: "linear" as const };
   }, []);
 
   const touchStartX = useRef<number | null>(null);
@@ -380,6 +343,17 @@ const Slip = () => {
   const alreadySent = scrum?.spindleSent?.[userId ?? ""] === true;
   const readyToSend = isOwnSlip && allSettled && !alreadySent;
 
+  // Throw confetti for a win that lands while you watch, or once on a freshly finished slip
+  const wins = lines.filter(l => l.status === "WIN").length;
+  const seenWins = useRef<number | null>(null);
+  const [burst, setBurst] = useState(0);
+  useEffect(() => {
+    if (!ready || !isOwnSlip || lines.length === 0) return;
+    const before = seenWins.current;
+    seenWins.current = wins;
+    if (before === null ? readyToSend && wins > 0 : wins > before) setBurst(b => b + 1);
+  }, [ready, isOwnSlip, lines.length, wins, readyToSend]);
+
   async function handleSendToSpindle() {
     if (!id || !userId || sending) return;
     setSending(true);
@@ -415,42 +389,30 @@ const Slip = () => {
   }
 
   if (notFound) return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: "var(--green)" }}>
-      <p className="label" style={{ color: "var(--cream)", opacity: 0.8 }}>Slip not found.</p>
-      <Link to="/" className="label" style={{ color: "var(--cream)", textDecoration: "underline" }}>← HOME</Link>
+    <div className="turf page-centre">
+      <Empty title="Slip not found">The group may have been closed.</Empty>
+      <Link to="/" className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</Link>
     </div>
   );
 
-  return (
-    <div
-      className="min-h-screen halftone-bg halftone-loose flex flex-col items-center"
-      style={{ background: "var(--green)", padding: "0 0 80px", touchAction: "pan-y" }}
-    >
-      {/* ── PAGE HEADER ── */}
-      {!printing && (
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: "easeOut" }}
-        style={{
-          width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
-          padding: "14px 18px",
-        }}
-      >
-        <Link
-          to={scrum?.megaSlipId ? `/mega/${scrum.megaSlipId}/hub` : `/scrum/${id}/lobby`}
-          className="label"
-          style={{ color: "var(--cream)", textDecoration: "none", flex: 1 }}
-        >
-          {scrum?.megaSlipId ? "← HUB" : "← PADDOCK"}
-        </Link>
-        <span className="display" style={{ fontSize: 22, color: "var(--cream)", textAlign: "center" }}>THE SLIP</span>
-        <div style={{ flex: 1 }} />
-      </motion.div>
-      )}
+  const backTo = scrum?.megaSlipId ? `/mega/${scrum.megaSlipId}/hub` : `/scrum/${id}/lobby`;
+  const backLabel = scrum?.megaSlipId ? "Hub" : "Pen";
+  const verdict = !isOwnSlip || !allSettled || !myRank ? null
+    : myRank === 1 ? "First past the post"
+    : myRank <= 3 ? "In the frame"
+    : "Also ran";
 
-      {/* ── PLAYER DOTS ── */}
-      {!printing && players.length > 1 && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: "easeOut" }} style={{ display: "flex", marginBottom: 4 }}>
-          {players.map((p, i) => (
+  if (!ready) return <Loading label="Fetching the slip" />;
+
+  return (
+    <div className="turf" style={{ touchAction: "pan-y", overflowX: "clip" }}>
+      <PageHead title={printing ? "Printing…" : "The Slip"} back={backLabel} to={backTo} />
+      {burst > 0 && <Confetti key={burst} />}
+
+      <main className="page" style={{ paddingTop: 0, paddingBottom: readyToSend ? 170 : 72, gap: 16 }}>
+        {/* ── WHOSE SLIP ── */}
+        <div className="whose-row" style={{ minHeight: players.length > 1 ? 54 : 6, opacity: printing ? 0 : 1 }}>
+          {players.length > 1 && players.map((p, i) => (
             <button
               key={p.userId}
               onClick={() => {
@@ -458,297 +420,125 @@ const Slip = () => {
                 setSlideKey(k => k + 1);
                 setPlayerIdx(i);
               }}
-              aria-label={p.handle}
-              style={{
-                /* 40×40 tap area with a small visual dot centred inside */
-                width: 40, height: 40, borderRadius: "50%",
-                background: "transparent", border: 0,
-                cursor: "pointer", flexShrink: 0,
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}
+              aria-label={`${p.handle}'s slip`}
+              aria-current={i === playerIdx ? "true" : undefined}
+              className="display pressable whose"
             >
-              <span style={{
-                display: "block", width: 10, height: 10, borderRadius: "50%",
-                border: `2px solid ${i === playerIdx ? "var(--cream)" : "rgba(245,232,223,0.4)"}`,
-                background: i === playerIdx ? "var(--cream)" : "transparent",
-              }} />
+              {p.handle}
             </button>
           ))}
-        </motion.div>
-      )}
-
-      {/* ── TICKET ── */}
-      <AnimatePresence mode="wait" custom={slideDir}>
-      {ready && (
-      <motion.div
-        key={slideKey}
-        custom={slideDir}
-        variants={{
-          enter: (dir: string) => ({ x: dir === "forward" ? 48 : -48, opacity: 0 }),
-          center: { x: 0, opacity: 1 },
-          exit: (dir: string) => ({ x: dir === "forward" ? -48 : 48, opacity: 0 }),
-        }}
-        initial={slideKey === 0 ? { opacity: 1, x: 0 } : "enter"}
-        animate={slideKey === 0 ? { opacity: 1, x: 0 } : "center"}
-        exit="exit"
-        transition={{ duration: 0.22, ease: [0.25, 0, 0.25, 1] }}
-        style={{ width: "calc(100% - 36px)", maxWidth: 420 }}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-      >
-        {/* Send-to-spindle animation — slides the whole ticket off to the right */}
-        <motion.div
-          initial={{ x: 0, opacity: 1 }}
-          animate={sending ? { x: window.innerWidth + 120, opacity: 0 } : { x: 0, opacity: 1 }}
-          transition={sending ? { duration: 0.42, ease: [0.4, 0, 1, 1] } : { duration: 0 }}
-          onAnimationComplete={() => { if (sending) onSendAnimComplete(); }}
-        >
-
-        {/* Print animation — feeds ticket down from above, only on PRINT SLIP from Gallop */}
-        <motion.div
-          initial={printOnLoad ? { y: printAnim.yKeys[0], opacity: 0 } : false}
-          animate={printOnLoad ? { y: printAnim.yKeys, opacity: printAnim.opKeys } : false}
-          transition={printOnLoad ? { delay: 0.3, duration: printAnim.duration, times: printAnim.times, ease: printAnim.ease } : undefined}
-          onAnimationComplete={() => { if (printing) setPrinting(false); }}
-        >
-
-        {/* Ticket */}
-        <div style={{ position: "relative" }}>
-          <div style={{ position: "relative", zIndex: 1, background: "var(--green)", border: "3px solid rgba(245,232,223,0.4)", color: "var(--cream)", boxShadow: "6px 6px 0 var(--cream)" }}>
-            <ScalloppedEdge side="top" />
-            <ScalloppedEdge side="bottom" />
-            <div style={{ padding: "20px 18px 22px" }}>
-
-              {/* player badge */}
-              {currentPlayer && (
-                <div style={{ textAlign: "center", marginBottom: 8 }}>
-                  <span className="mono" style={{
-                    border: "2px solid rgba(245,232,223,0.4)", padding: "3px 10px",
-                    fontSize: 10, letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--cream)",
-                  }}>
-                    {isOwnSlip ? "YOUR SLIP" : `${currentPlayer.handle}'S SLIP`}
-                  </span>
-                </div>
-              )}
-
-              {/* venue */}
-              <div className="display" style={{ fontSize: 44, lineHeight: 0.9, textAlign: "center" }}>{card?.trackName ?? "—"}</div>
-
-              {/* date + post time */}
-              <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8, marginTop: 8 }}>
-                <div className="perf" style={{ width: 30 }} />
-                <span className="label-sm">{dateLabel} · POST {postTimeLabel}</span>
-                <div className="perf" style={{ width: 30 }} />
-              </div>
-
-              {scrum?.name && (
-                <div style={{ textAlign: "center", marginTop: 4 }}>
-                  <span className="label-sm" style={{ opacity: 0.8 }}>{scrum.name}</span>
-                </div>
-              )}
-
-              {/* TOTAL / RANK */}
-              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 18, padding: "0 6px" }}>
-                <div>
-                  <div className="label-sm" style={{ opacity: 0.8 }}>TOTAL</div>
-                  <div className="display" style={{ fontSize: 44, lineHeight: 0.9 }}>
-                    {isFullyPending ? "—" : myTotal}<span style={{ fontSize: 13, marginLeft: 6, opacity: 0.6 }}>PTS</span>
-                  </div>
-                </div>
-                {myRank && (
-                  <div style={{ textAlign: "right" }}>
-                    <div className="label-sm" style={{ opacity: 0.8 }}>RANK</div>
-                    <div className="display" style={{ fontSize: 44, lineHeight: 0.9 }}>
-                      #{myRank}<span style={{ fontSize: 13, marginLeft: 6, opacity: 0.6 }}>OF {playerCount}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* perforated tear */}
-              <div style={{ display: "flex", alignItems: "center", margin: "18px -22px 14px" }}>
-                <div style={{ width: 14, height: 14, borderRadius: "50%", background: "var(--green)", border: "3px solid rgba(245,232,223,0.4)", marginLeft: -10 }} />
-                <div className="perf" style={{ flex: 1, opacity: 0.4 }} />
-                <div style={{ width: 14, height: 14, borderRadius: "50%", background: "var(--green)", border: "3px solid rgba(245,232,223,0.4)", marginRight: -10 }} />
-              </div>
-
-              {/* pick cards */}
-              {lines.length === 0 && (
-                <p className="label-sm" style={{ textAlign: "center", paddingBlock: 16, opacity: 0.8 }}>
-                  No picks yet — head to the Daily Gallop
-                </p>
-              )}
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {lines.map(line => (
-                  <div key={line.raceNumber} style={{ border: "1.5px solid rgba(245,232,223,0.25)", background: "var(--green)", padding: "10px 12px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                      <div>
-                        <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 3 }}>
-                          <span className="mono" style={{ background: "rgba(245,232,223,0.2)", color: "var(--cream)", padding: "2px 6px", fontSize: 9, letterSpacing: ".18em", border: "1px solid rgba(245,232,223,0.3)" }}>
-                            RACE {String(line.raceNumber).padStart(2, "0")}
-                          </span>
-                          <span className="mono" style={{ fontSize: 10, opacity: 0.8, color: "var(--cream)" }}>
-                            {line.offTime ? new Date(line.offTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}
-                          </span>
-                        </div>
-                        <div className="display" style={{ fontSize: 16, lineHeight: 1, marginTop: 4, color: "var(--cream)",
-                          textDecoration: line.status === "OUT" ? "line-through" : "none",
-                          opacity: line.status === "OUT" ? 0.45 : 1 }}>
-                          {line.horseNumber}. {line.horseName}
-                        </div>
-                      </div>
-                      <Stamp kind={line.status} />
-                    </div>
-                    <div style={{ display: "flex", gap: 4, marginTop: 8 }}>
-                      {(["1ST", "2ND", "3RD"] as const).map((pos, idx) => {
-                        const w = idx === 0 ? line.podium?.first : idx === 1 ? line.podium?.second : line.podium?.third;
-                        return (
-                          <div key={pos} style={{ flex: 1, border: "1.5px solid rgba(245,232,223,0.25)", padding: "5px 6px", textAlign: "center", background: "rgba(245,232,223,0.08)", opacity: w ? 1 : 0.55 }}>
-                            <div className="label-sm" style={{ color: "var(--cream)" }}>{pos}</div>
-                            <div className="display" style={{ fontSize: 12, marginTop: 1, color: "var(--cream)" }}>{w ? w.name : "—"}</div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-            </div>
-          </div>
         </div>
-        </motion.div>{/* /print animation wrapper */}
-        </motion.div>{/* /send animation wrapper */}
-      </motion.div>
-      )}
-      </AnimatePresence>
 
-      {/* swipe hint */}
-      {!printing && players.length > 1 && (
-        <motion.p
-          className="label-sm"
-          initial={{ opacity: 0 }} animate={{ opacity: 0.4 }} transition={{ duration: 0.4, ease: "easeOut" }}
-          style={{ marginTop: 12, color: "var(--cream)" }}
-        >
-          ← SWIPE TO SEE OTHER SLIPS →
-        </motion.p>
-      )}
+        {/* While printing, paper only shows below the slot */}
+        <div style={{ clipPath: printing ? "inset(0 -24px -2000px -24px)" : undefined }}>
+          <AnimatePresence mode="wait" custom={slideDir}>
+            <motion.div
+              key={slideKey}
+              custom={slideDir}
+              variants={{
+                enter: (dir: string) => ({ x: dir === "forward" ? 70 : -70, rotate: dir === "forward" ? 3 : -3, opacity: 0 }),
+                center: { x: 0, rotate: 0, opacity: 1, transition: { type: "spring", stiffness: 340, damping: 22 } },
+                exit: (dir: string) => ({ x: dir === "forward" ? -70 : 70, rotate: dir === "forward" ? -3 : 3, opacity: 0, transition: { duration: 0.12 } }),
+              }}
+              initial={slideKey === 0 ? false : "enter"}
+              animate="center"
+              exit="exit"
+              onTouchStart={onTouchStart}
+              onTouchEnd={onTouchEnd}
+            >
+              {/* Send to the spindle: crouch, then fly */}
+              <motion.div
+                animate={sending ? { y: [0, 14, -window.innerHeight * 1.3], scaleY: [1, 0.96, 1.06], rotate: [0, -1, 9] } : { y: 0, scaleY: 1, rotate: 0 }}
+                transition={sending ? { duration: 0.62, times: [0, 0.3, 1], ease: ["easeOut", "easeIn"] } : { duration: 0 }}
+                onAnimationComplete={() => { if (sending) onSendAnimComplete(); }}
+              >
+                {/* Feed the paper out of the slot */}
+                <motion.div
+                  initial={printOnLoad ? { y: "-101%" } : false}
+                  animate={{ y: printOnLoad ? printAnim.y : 0 }}
+                  transition={printOnLoad ? { delay: 0.35, duration: printAnim.duration, times: printAnim.times, ease: printAnim.ease } : { duration: 0 }}
+                  onAnimationComplete={() => { if (printing) setPrinting(false); }}
+                >
+                  <div className="ticket">
+                    <div className="ticket-part ticket-top" style={{ padding: "22px 18px 20px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }} className="meta">
+                        <span style={{ fontWeight: 700 }}>{isOwnSlip ? "YOUR SLIP" : `${currentPlayer?.handle ?? "—"}'S SLIP`}</span>
+                        <span>{dateLabel}</span>
+                      </div>
+                      <h1 className="display" style={{ fontSize: fitType(card?.trackName ?? "—", 46, 300), lineHeight: 0.92, margin: "14px 0 8px", textWrap: "balance" }}>{card?.trackName ?? "—"}</h1>
+                      <p className="meta">{[scrum?.name, postTimeLabel && `FIRST RACE ${postTimeLabel}`].filter(Boolean).join(" · ")}</p>
 
-      {/* ── STICKY SEND FOOTER — visible without scrolling when ready to send ── */}
+                      {verdict && (
+                        <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "18px -18px 0", padding: "12px 18px", background: myRank === 1 ? "var(--pink)" : "var(--ink)", color: myRank === 1 ? "var(--ink)" : "var(--cream)" }}>
+                          <span className="display" style={{ fontSize: 24, lineHeight: 1 }}>{verdict}</span>
+                        </div>
+                      )}
+
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginTop: 20 }}>
+                        <div>
+                          <div className="meta">TOTAL</div>
+                          <div className="display" style={{ fontSize: "clamp(44px, 14.8vw, 58px)", whiteSpace: "nowrap", lineHeight: 0.9 }}>
+                            <CountUp value={myTotal} delay={0.3} /><span style={{ fontSize: 14, marginLeft: 6 }}>PTS</span>
+                          </div>
+                        </div>
+                        {myRank && !isFullyPending && (
+                          <div style={{ textAlign: "right" }}>
+                            <div className="meta">RANK</div>
+                            <div className="display" style={{ fontSize: "clamp(44px, 14.8vw, 58px)", whiteSpace: "nowrap", lineHeight: 0.9, color: "var(--pink-ink)" }}>
+                              #{myRank}<span style={{ fontSize: 14, marginLeft: 6, color: "var(--ink)" }}>OF {playerCount}</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="ticket-part ticket-bottom" style={{ padding: "16px 18px 24px" }}>
+                      {lines.length === 0
+                        ? <p style={{ textAlign: "center", padding: "20px 0" }}>No picks on this slip yet.</p>
+                        : <PickLines lines={lines} />}
+                    </div>
+                  </div>
+                </motion.div>
+              </motion.div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* ── ACTIONS ── */}
+        {!printing && !readyToSend && (
+          <div className="animate-fade-in" style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 6 }}>
+            {lines.length > 0 && (
+              <button onClick={handleShareSlip} className="btn-retro btn-hot">Share {isOwnSlip ? "my" : `${currentPlayer?.handle ?? ""}'s`} slip</button>
+            )}
+            {isOwnSlip && !allSettled && (
+              <>
+                <Link to={`/scrum/${id}/gallop`} className="btn-retro btn-paper">{lines.length > 0 ? "Change picks" : "Start picking"}</Link>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+                  <button onClick={handleRefresh} disabled={refreshing} className="label link">{refreshing ? "Refreshing…" : "Refresh results"}</button>
+                  {"Notification" in window && (
+                    <button onClick={handleNotifToggle} disabled={notifLoading} aria-pressed={notifEnabled} className="label link">
+                      {notifLoading ? "Updating…" : notifEnabled ? "Mute race alerts" : "Get race alerts"}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+            {alreadySent && <Link to="/spindle" className="label link" style={{ textAlign: "center" }}>This slip is on the spindle</Link>}
+          </div>
+        )}
+      </main>
+
       {!printing && readyToSend && (
         <motion.div
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: "easeOut" }}
-          style={{
-            position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 50,
-            background: "var(--green)", borderTop: "3px solid var(--pink)",
-            padding: "14px 18px 20px",
-            display: "flex", flexDirection: "column", gap: 8,
-          }}
+          initial={{ y: "110%" }} animate={{ y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 20, delay: 0.6 }}
+          style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 50, background: "var(--green-deep)", borderTop: "3px solid var(--ink)" }}
         >
-          <button
-            onClick={handleSendToSpindle}
-            disabled={sending}
-            className="btn-retro"
-            style={{
-              background: "var(--pink)", color: "var(--ink)",
-              border: "3px solid var(--ink)", boxShadow: "4px 4px 0 var(--ink)",
-              fontSize: 20, letterSpacing: "0.06em",
-              opacity: sending ? 0.5 : 1,
-            }}
-          >
-            {sending ? "SENDING…" : "SEND TO SPINDLE →"}
-          </button>
-          <Link
-            to={scrum?.megaSlipId ? `/mega/${scrum.megaSlipId}/hub` : `/scrum/${id}/lobby`}
-            className="label"
-            style={{
-              display: "flex", alignItems: "center", justifyContent: "center",
-              color: "var(--cream)", textDecoration: "underline", padding: "4px",
-            }}
-          >
-            {scrum?.megaSlipId ? "BACK TO HUB" : "BACK TO THE PEN"}
-          </Link>
+          <div style={{ maxWidth: 480, margin: "0 auto", padding: "14px 20px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 4 }}>
+            <button onClick={handleSendToSpindle} disabled={sending} className="btn-retro btn-hot">{sending ? "Sending…" : "Send to spindle"}</button>
+            <button onClick={handleShareSlip} className="label link" style={{ alignSelf: "center" }}>Share my slip</button>
+          </div>
         </motion.div>
       )}
-
-      {/* action buttons */}
-      {!printing && <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: "easeOut" }}
-        style={{ width: "calc(100% - 36px)", maxWidth: 420, marginTop: 20, display: "flex", flexDirection: "column", gap: 10,
-          paddingBottom: readyToSend ? 120 : 0,
-        }}
-      >
-        {readyToSend ? null : (
-          /* ── NORMAL BUTTONS ── */
-          <>
-            {isOwnSlip && !allSettled && (
-              <button
-                onClick={handleRefresh}
-                disabled={refreshing}
-                className="btn-retro"
-                style={{ opacity: refreshing ? 0.4 : 1, background: "var(--green)", color: "var(--cream)", border: "3px solid rgba(245,232,223,0.3)", boxShadow: "none" }}
-              >
-                {refreshing ? "REFRESHING…" : "↻ REFRESH RESULTS"}
-              </button>
-            )}
-
-            {lines.length > 0 && (
-              <button
-                onClick={handleShareSlip}
-                className="btn-retro"
-                style={{ background: "var(--pink)", color: "var(--ink)", border: "3px solid var(--ink)", boxShadow: "4px 4px 0 var(--ink)" }}
-              >
-                ↗ SHARE {isOwnSlip ? "MY" : `${currentPlayer?.handle?.toUpperCase() ?? ""}'S`} SLIP
-              </button>
-            )}
-
-            {isOwnSlip && !allSettled && "Notification" in window && (
-              <button
-                onClick={handleNotifToggle}
-                disabled={notifLoading}
-                className="btn-retro"
-                style={{ opacity: notifLoading ? 0.4 : 1, background: notifEnabled ? "var(--pink)" : "var(--green)", color: notifEnabled ? "var(--ink)" : "var(--cream)", border: "3px solid rgba(245,232,223,0.3)", boxShadow: "none" }}
-              >
-                <span>{notifEnabled ? "🔔" : "🔕"}</span>
-                <span>
-                  {notifLoading ? "UPDATING…" : notifEnabled ? "NOTIFICATIONS ON — MUTE" : "GET RACE NOTIFICATIONS"}
-                </span>
-              </button>
-            )}
-
-            {alreadySent && (
-              <div className="label-sm" style={{ textAlign: "center", opacity: 0.8, color: "var(--cream)" }}>
-                SLIP IS ON THE SPINDLE
-              </div>
-            )}
-
-            {/* Change picks — only show when races are still open */}
-            {isOwnSlip && !allSettled && (
-              <Link
-                to={`/scrum/${id}/gallop`}
-                className="label"
-                style={{
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  color: "var(--cream)", textDecoration: "underline", padding: "8px",
-                }}
-              >
-                ✏ CHANGE PICKS
-              </Link>
-            )}
-
-            <Link
-              to={scrum?.megaSlipId ? `/mega/${scrum.megaSlipId}/hub` : `/scrum/${id}/lobby`}
-              className="label"
-              style={{
-                display: "flex", alignItems: "center", justifyContent: "center",
-                color: "var(--cream)", textDecoration: "underline", padding: "12px",
-              }}
-            >
-              {scrum?.megaSlipId ? "BACK TO HUB" : "BACK TO THE PEN"}
-            </Link>
-          </>
-        )}
-      </motion.div>}
     </div>
   );
 };

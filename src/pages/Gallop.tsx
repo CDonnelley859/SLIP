@@ -8,7 +8,9 @@ import {
   doc, getDoc, getDocs, collection, query, where, setDoc, writeBatch,
 } from "firebase/firestore";
 import { toast } from "sonner";
-import { motion, AnimatePresence } from "framer-motion";
+import { Clock, Empty, Loading, Stamp, timeLeft } from "@/components/race/Bits";
+import { PageHead } from "@/components/race/PageHead";
+import { motion } from "framer-motion";
 
 type Horse = { id: string; number: number; name: string; jockey: string | null; trainer: string | null; owner: string | null; form: string | null; lbs: number | null; odds: string | null };
 
@@ -142,6 +144,9 @@ const Gallop = () => {
       }
 
       setPicks(map);
+      // Open on the first race that still needs a pick
+      const firstToPick = loadedRaces.findIndex(r => new Date(r.offTime).getTime() > nowTs && !map[r.id]);
+      if (firstToPick !== -1) setCurrentIdx(firstToPick);
       } catch (err: any) {
         setLoadError(err?.message ?? "Something went wrong loading the card.");
       }
@@ -149,7 +154,13 @@ const Gallop = () => {
   }, [id]);
 
   const slideDir = useRef<"forward" | "back">("forward");
+  // A new race starts at its header, even if the last pick was far down the list
+  useEffect(() => { window.scrollTo(0, 0); }, [currentIdx]);
+  // A first pick moves on by itself once the stamp has landed. Moving by hand cancels it.
+  const advance = useRef<number | null>(null);
+  useEffect(() => () => { window.clearTimeout(advance.current ?? undefined); advance.current = null; }, [currentIdx]);
   function goNext() { slideDir.current = "forward"; setCurrentIdx(i => Math.min(races.length - 1, i + 1)); }
+  function goTo(i: number) { slideDir.current = i > currentIdx ? "forward" : "back"; setCurrentIdx(i); }
   function goPrev() { slideDir.current = "back";    setCurrentIdx(i => Math.max(0, i - 1)); }
 
   const touchStartX = useRef<number | null>(null);
@@ -204,6 +215,13 @@ const Gallop = () => {
   async function handlePick(raceId: string, horseId: string, horseName: string, raceNumber: number) {
     if (navigator.vibrate) navigator.vibrate(40);
     const previous = picks[raceId];
+    if (!previous || advance.current !== null) {
+      window.clearTimeout(advance.current ?? undefined);
+      const needsPick = (r: Race) => r.id !== raceId && !raceIsLocked(r) && !picks[r.id];
+      const later = races.findIndex((r, i) => i > currentIdx && needsPick(r));
+      const next = later !== -1 ? later : races.findIndex(needsPick);
+      advance.current = next === -1 ? null : window.setTimeout(() => goTo(next), 800);
+    }
     setPicks(p => ({ ...p, [raceId]: horseId }));
     try {
       await setDoc(doc(db, "picks", `${id}_${userId}_${raceId}`), {
@@ -217,7 +235,7 @@ const Gallop = () => {
         if (previous) next[raceId] = previous; else delete next[raceId];
         return next;
       });
-      toast.error("Couldn't save that pick — try again");
+      toast.error(`Couldn't save your pick for race ${raceNumber}. Try again.`);
     }
   }
 
@@ -258,298 +276,136 @@ const Gallop = () => {
     }
   }
 
-  if (!currentRace) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: "var(--green)" }}>
-        {loadError ? (
-          <>
-            <p className="label" style={{ color: "var(--cream)", opacity: 0.8 }}>{loadError}</p>
-            <button
-              className="label"
-              onClick={() => navigate(-1)}
-              style={{ color: "var(--cream)", opacity: 0.5, background: "transparent", border: 0, cursor: "pointer" }}
-            >
-              ← Go back
-            </button>
-          </>
-        ) : (
-          <p className="label" style={{ color: "var(--cream)", opacity: 0.8 }}>Loading card…</p>
-        )}
-      </div>
-    );
-  }
+  if (!currentRace) return loadError ? (
+    <div className="turf page-centre">
+      <Empty title="Couldn't load the card">{loadError}</Empty>
+      <button className="btn-retro btn-paper" style={{ width: "auto" }} onClick={() => navigate(-1)}>Go back</button>
+    </div>
+  ) : <Loading label="Loading the card" />;
 
   const offTime = currentRace.offTime
     ? new Date(currentRace.offTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : "—";
+  const left = currentRace.offTime ? timeLeft(currentRace.offTime, now) : null;
 
   return (
-    <div className="min-h-screen flex flex-col halftone-bg" style={{ background: "var(--green)", touchAction: "pan-y" }}>
+    <div className="turf" style={{ display: "flex", flexDirection: "column", touchAction: "pan-y", overflowX: "clip" }}>
+      <PageHead
+        title={card?.trackName ?? "—"}
+        back={megaSlipId ? "Hub" : "Pen"}
+        onBack={() => megaSlipId ? navigate(`/mega/${megaSlipId}/hub`) : navigate(`/scrum/${id}/lobby`)}
+        right={<span className="meta" aria-label={`${Object.keys(picks).length} of ${races.length} picked`}>{Object.keys(picks).length}/{races.length}</span>}
+      />
 
-      {/* ── HEADER ── */}
-      <header
-        style={{
-          background: "var(--green)",
-          borderBottom: "3px solid rgba(245,232,223,0.25)",
-          padding: "16px 18px 10px",
-        }}
-      >
-        {/* top row */}
-        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-          <button
-            onClick={() => megaSlipId ? navigate(`/mega/${megaSlipId}/hub`) : navigate(`/scrum/${id}/lobby`)}
-            className="label"
-            style={{ background: "transparent", border: 0, cursor: "pointer", color: "var(--cream)" }}
-          >
-            {megaSlipId ? "← HUB" : "← PEN"}
-          </button>
-          <span className="display" style={{ fontSize: 36, lineHeight: 0.9, color: "var(--cream)" }}>
-            {card?.trackName ?? "—"}
-          </span>
-          <span className="label" style={{ fontSize: 10, color: "var(--cream)", opacity: 0.7 }}>
-            {offTime}
-          </span>
-        </div>
-
-        {/* race selector row */}
-        {races.length > 0 && (
-          <div style={{ marginTop: 10, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-            {races.map((r, i) => {
-              const locked = raceIsLocked(r);
-              const active = i === currentIdx;
-              return (
-                <button
-                  key={r.id}
-                  onClick={() => setCurrentIdx(i)}
-                  aria-label={`Race ${r.raceNumber}${locked ? " (locked)" : ""}${picks[r.id] ? ", picked" : ""}`}
-                  aria-current={active ? "true" : undefined}
-                  className="display"
-                  style={{
-                    width: 36, height: 36,
-                    border: active ? "2.5px solid var(--cream)" : "2.5px solid rgba(245,232,223,0.35)",
-                    background: active ? "var(--cream)" : "var(--green)",
-                    color: active ? "var(--ink)" : "var(--cream)",
-                    fontSize: 16, cursor: "pointer",
-                    textDecoration: locked ? "line-through" : "none",
-                    opacity: locked ? 0.45 : 1,
-                    boxShadow: picks[r.id] ? "inset 0 -4px 0 var(--pink)" : "none",
-                  }}
-                >
-                  {r.raceNumber}
-                </button>
-              );
-            })}
-            <span
-              className="label-sm"
-              style={{ marginLeft: "auto", opacity: 0.6, color: "var(--cream)" }}
-            >
-              {Object.keys(picks).length}/{races.length} PICKED
-            </span>
-          </div>
-        )}
-      </header>
-
-      {/* ── RACE TITLE ── */}
-      <div style={{ padding: "16px 18px 10px" }}>
-        <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-          <div className="display" style={{ fontSize: 64, lineHeight: 0.85, color: "var(--cream)", textShadow: "3px 3px 0 rgba(245,232,223,0.2)" }}>
-            R{String(currentRace.raceNumber).padStart(2, "0")}
-          </div>
-          <div style={{ flex: 1, paddingTop: 4 }}>
-            {currentRace.name && (
-              <div className="display" style={{ fontSize: 18, lineHeight: 1, color: "var(--cream)", textWrap: "balance" as any }}>
-                {currentRace.name}
-              </div>
-            )}
-            <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-              <span className="label-sm" style={{ background: "rgba(245,232,223,0.2)", color: "var(--cream)", padding: "3px 6px", border: "1px solid rgba(245,232,223,0.35)" }}>
-                {card?.raceDate ?? ""}
-              </span>
-              {isLocked && (
-                <span className="label-sm" style={{ background: "var(--pink)", color: "var(--cream)", padding: "3px 6px" }}>
-                  LOCKED
-                </span>
-              )}
-              <span className="label-sm" style={{ background: "var(--ink)", color: "var(--cream)", padding: "3px 6px" }}>
-                {offTime}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* perf divider */}
-      <div className="perf" style={{ margin: "0 18px" }} />
-
-      {/* ── HORSE LIST ── */}
-      <main
-        ref={mainRef}
-        className="flex-grow"
-        style={{ padding: "10px 18px 24px" }}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-      >
-        <div
-          key={currentIdx}
-          style={{ display: "flex", flexDirection: "column", gap: 0 }}
-          className={slideDir.current === "forward" ? "animate-slide-forward" : "animate-slide-back"}
-        >
-          {/* Banner when this race has already started */}
-          {isLocked && (
-            <div style={{
-              border: "2px dashed rgba(245,232,223,0.35)",
-              padding: "14px 18px",
-              marginBottom: 16,
-              textAlign: "center",
-              display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
-            }}>
-              <div>
-                <div className="display" style={{ fontSize: 16, color: "var(--cream)" }}>RACE STARTED</div>
-                <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginTop: 2 }}>
-                  Picking is closed.
-                </div>
-              </div>
-              {pickableRaces.length > 0 && (
-                <button
-                  onClick={jumpToNextOpen}
-                  className="label"
-                  style={{
-                    background: "var(--cream)", color: "var(--ink)",
-                    border: 0, padding: "8px 14px", cursor: "pointer",
-                    fontSize: 11, letterSpacing: "0.1em", whiteSpace: "nowrap", flexShrink: 0,
-                  }}
-                >
-                  NEXT OPEN →
-                </button>
-              )}
-            </div>
-          )}
-
-          {currentRace.horses.length === 0 && !isLocked && (
-            [...Array(6)].map((_, i) => (
-              <div
-                key={i}
-                style={{
-                  display: "flex", gap: 14, padding: "12px 0",
-                  borderBottom: "1px solid rgba(245,232,223,0.12)",
-                }}
-              >
-                <div style={{ width: 30, height: 20, background: "rgba(245,232,223,0.15)", flexShrink: 0, marginTop: 2 }} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ height: 18, width: 160, background: "rgba(245,232,223,0.15)", marginBottom: 6 }} />
-                  <div style={{ height: 10, width: 110, background: "rgba(245,232,223,0.15)" }} />
-                </div>
-              </div>
-            ))
-          )}
-          {currentRace.horses.map((h) => {
-            const selected = currentPick === h.id;
+      <main ref={mainRef} className="page" style={{ flex: 1, paddingBottom: 28, gap: 16 }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        {/* ── RACE NUMBERS ── */}
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(races.length, 8)}, 1fr)`, gap: 6 }}>
+          {races.map((r, i) => {
+            const locked = raceIsLocked(r);
+            const active = i === currentIdx;
+            const picked = !!picks[r.id];
             return (
-              <motion.button
-                key={h.id}
-                type="button"
-                disabled={isLocked}
-                onClick={() => !isLocked && handlePick(currentRace.id, h.id, h.name, currentRace.raceNumber)}
-                whileTap={isLocked ? {} : { scale: 0.97 }}
-                animate={{
-                  background: selected ? "var(--cream)" : "var(--green)",
-                  boxShadow: selected ? "5px 5px 0 var(--pink)" : "0px 0px 0 var(--pink)",
-                }}
-                transition={{ duration: 0.12 }}
+              <button
+                key={r.id}
+                onClick={() => goTo(i)}
+                aria-label={`Race ${r.raceNumber}${locked ? " (locked)" : ""}${picked ? ", picked" : ""}`}
+                aria-current={active ? "true" : undefined}
+                className="display pressable"
                 style={{
-                  width: "100%", display: "flex", alignItems: "flex-start", gap: 12,
-                  padding: "12px", textAlign: "left", marginBottom: 10,
-                  border: selected ? "3px solid var(--cream)" : "2px solid rgba(245,232,223,0.25)",
-                  color: selected ? "var(--ink)" : "var(--cream)",
-                  cursor: isLocked ? "not-allowed" : "pointer",
-                  opacity: isLocked ? 0.6 : 1,
+                  height: 46, fontSize: 19, border: "3px solid var(--ink)", position: "relative", padding: 0,
+                  background: active ? "var(--cream)" : picked ? "var(--pink)" : "var(--green-deep)",
+                  color: active || picked ? "var(--ink)" : "var(--cream)",
+                  boxShadow: active ? "0 5px 0 var(--ink)" : "none", translate: active ? "0 -4px" : undefined,
+                  textDecoration: locked ? "line-through" : "none",
                 }}
               >
-                <span className="display" style={{ fontSize: 30, lineHeight: 0.9, minWidth: 36 }}>
-                  {h.number}
-                </span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="display" style={{ fontSize: 18 }}>{h.name}</div>
-                  {showDetails && (
-                    <div className="mono" style={{ fontSize: 10, marginTop: 5, lineHeight: 1.5, opacity: 0.75 }}>
-                      {h.jockey && <div>J: {h.jockey}</div>}
-                      {h.lbs && <div>WT: {formatWeight(h.lbs)}</div>}
-                      {h.trainer && <div>T: {h.trainer}</div>}
-                      {h.odds && <div>O: {h.odds}</div>}
-                    </div>
-                  )}
-                </div>
-                <AnimatePresence>
-                  {selected && (
-                    <motion.div
-                      initial={{ scale: 0.5, opacity: 0, rotate: -14 }}
-                      animate={{ scale: 1, opacity: 1, rotate: -6 }}
-                      exit={{ scale: 0.5, opacity: 0 }}
-                      transition={{ type: "spring", stiffness: 340, damping: 22 }}
-                      style={{ flexShrink: 0, paddingTop: 2 }}
-                    >
-                      <span className="display" style={{
-                        display: "inline-block", border: "2px solid var(--pink)",
-                        color: "var(--pink)", padding: "2px 6px",
-                        fontSize: 12, letterSpacing: "0.06em", background: "transparent",
-                      }}>
-                        INKED
-                      </span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.button>
+                {r.raceNumber}
+                {picked && active && <span aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 6, background: "var(--pink)" }} />}
+              </button>
             );
           })}
         </div>
+
+        <div key={currentIdx} className={slideDir.current === "forward" ? "animate-slide-forward" : "animate-slide-back"} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {/* ── RACE CARD HEADER ── */}
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div className="display" style={{ fontSize: 68, lineHeight: 0.85, textShadow: "4px 4px 0 var(--ink)" }}>R{currentRace.raceNumber}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h1 className="display" style={{ fontSize: 19, lineHeight: 1.02, textWrap: "balance" }}>{currentRace.name ?? `Race ${currentRace.raceNumber}`}</h1>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
+                <span className="meta">OFF {offTime}</span>
+                {left ? <Clock value={left} size={15} /> : <span className="tag tag-hot">Locked</span>}
+              </div>
+            </div>
+          </div>
+
+          {isLocked && (
+            <div className="board" style={{ padding: "12px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <span>They're off. Picking is closed for this race.</span>
+              {pickableRaces.length > 0 && <button onClick={jumpToNextOpen} className="btn-retro btn-hot btn-small" style={{ flexShrink: 0 }}>Next open</button>}
+            </div>
+          )}
+
+          {/* ── RUNNERS ── */}
+          {currentRace.horses.length === 0 && !isLocked && Array.from({ length: 6 }, (_, i) => <div key={i} className="shimmer" style={{ height: 76 }} />)}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {currentRace.horses.map((h, i) => {
+              const selected = currentPick === h.id;
+              const details = showDetails ? [
+                h.jockey && `J ${h.jockey}`, h.trainer && `T ${h.trainer}`, h.lbs && `WT ${formatWeight(h.lbs)}`,
+              ].filter(Boolean) : [];
+              return (
+                <div key={h.id} className="drop-in" style={{ "--i": i } as React.CSSProperties}>
+                  <motion.button
+                    type="button"
+                    disabled={isLocked}
+                    aria-pressed={selected}
+                    onClick={() => !isLocked && handlePick(currentRace.id, h.id, h.name, currentRace.raceNumber)}
+                    whileTap={isLocked ? undefined : { scaleX: 1.02, scaleY: 0.92 }}
+                    animate={{ x: selected ? 8 : 0 }}
+                    transition={{ type: "spring", stiffness: 520, damping: 14 }}
+                    style={{
+                      width: "calc(100% - 8px)", minHeight: 76, display: "flex", alignItems: "center", gap: 12, padding: "9px 12px 9px 0", textAlign: "left",
+                      border: "3px solid var(--ink)",
+                      background: selected ? "var(--cream)" : "var(--green-deep)",
+                      color: selected ? "var(--ink)" : "var(--cream)",
+                      boxShadow: selected ? "6px 6px 0 var(--pink)" : "4px 4px 0 rgba(26,20,16,0.55)",
+                      cursor: isLocked ? "not-allowed" : "pointer", opacity: isLocked && !selected ? 0.6 : 1,
+                    }}
+                  >
+                    <span className="display" style={{ alignSelf: "stretch", display: "grid", placeItems: "center", width: 40, margin: "-9px 0", fontSize: 24, background: selected ? "var(--pink)" : "var(--cream)", color: "var(--ink)", borderRight: "3px solid var(--ink)" }}>{h.number}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="display" style={{ display: "block", fontSize: 18, lineHeight: 1.05, overflowWrap: "anywhere" }}>{h.name}</span>
+                      {details.length > 0 && (
+                        <span className="meta" style={{ display: "flex", flexWrap: "wrap", columnGap: 10, marginTop: 4, fontSize: 11, lineHeight: 1.35 }}>
+                          {details.map(d => <span key={d as string} style={{ whiteSpace: "nowrap" }}>{d}</span>)}
+                        </span>
+                      )}
+                    </span>
+                    <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6, flexShrink: 0 }}>
+                      {selected && <Stamp kind="INKED" delay={60} />}
+                      {showDetails && h.odds && <span className="meta" style={{ fontWeight: 700, fontSize: 14 }}>{h.odds}</span>}
+                    </span>
+                  </motion.button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </main>
 
-      {/* ── STICKY FOOTER ── */}
-      <div
-        style={{
-          position: "sticky", bottom: 0,
-          padding: "12px 18px",
-          borderTop: "3px solid rgba(245,232,223,0.25)",
-          background: "var(--green)",
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-        }}
-      >
-        <button
-          onClick={goPrev}
-          disabled={currentIdx === 0}
-          className="label"
-          style={{
-            background: "transparent", border: 0, cursor: "pointer",
-            color: "var(--cream)", opacity: currentIdx === 0 ? 0.25 : 1,
-          }}
-        >
-          ← PREV
-        </button>
-
-        {isLastRace ? (
-          <button
-            onClick={handleSubmit}
-            disabled={submitting}
-            className="btn-retro btn-retro-pink"
-            style={{
-              width: "auto", padding: "10px 18px", fontSize: 14,
-              opacity: (submitting || !allPicked) ? 0.6 : 1,
-            }}
-          >
-            {submitting ? "PRINTING…" : "PRINT SLIP →"}
-          </button>
-        ) : (
-          <button
-            onClick={goNext}
-            className="label"
-            style={{
-              background: "transparent", border: 0, cursor: "pointer",
-              color: "var(--cream)",
-            }}
-          >
-            NEXT →
-          </button>
-        )}
+      {/* ── FOOTER ── */}
+      <div style={{ position: "sticky", bottom: 0, zIndex: 40, background: "var(--green-deep)", borderTop: "3px solid var(--ink)" }}>
+        <div style={{ maxWidth: 480, margin: "0 auto", padding: "12px 20px calc(14px + env(safe-area-inset-bottom))", display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 74 }}>
+          <button onClick={goPrev} disabled={currentIdx === 0} className="label link link-back" style={{ visibility: currentIdx === 0 ? "hidden" : undefined }}>← Prev</button>
+          {isLastRace || allPicked ? (
+            <button onClick={handleSubmit} disabled={submitting} className={`btn-retro btn-hot ${allPicked ? "nudge" : ""}`} style={{ width: "auto", padding: "11px 20px" }}>
+              {submitting ? "Printing…" : "Print slip"}
+            </button>
+          ) : (
+            <button key={currentPick ? "go" : "wait"} onClick={goNext} className={`btn-retro ${currentPick ? "btn-hot nudge" : "btn-paper"}`} style={{ width: "auto", padding: "11px 20px" }}>Next race</button>
+          )}
+        </div>
       </div>
     </div>
   );

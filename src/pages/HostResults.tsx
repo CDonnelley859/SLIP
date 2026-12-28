@@ -6,6 +6,8 @@ import {
   doc, getDoc, getDocs, collection, query, where, updateDoc, writeBatch,
 } from "firebase/firestore";
 import { toast } from "sonner";
+import { Loading } from "@/components/race/Bits";
+import { PageHead } from "@/components/race/PageHead";
 
 type Horse = { id: string; number: number; name: string };
 type RaceEntry = {
@@ -131,19 +133,15 @@ const HostResults = () => {
     setPicks(prev => ({ ...prev, [raceId]: { ...prev[raceId], [place]: horseId } }));
   }
 
-  if (loading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--green)" }}>
-      <p className="label" style={{ color: "var(--cream)", opacity: 0.8 }}>Loading…</p>
-    </div>
-  );
+  if (loading) return <Loading label="Loading results" />;
 
   // Only the host can use this page
   if (!scrum || userId !== scrum.hostId) return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: "var(--green)" }}>
+    <div className="turf page-centre">
       <div style={{ textAlign: "center" }}>
         <p className="label" style={{ color: "var(--cream)", opacity: 0.7, marginBottom: 16 }}>Only the group host can enter results.</p>
         <Link to={`/scrum/${id}/lobby`} className="label" style={{ color: "var(--cream)", textDecoration: "underline" }}>
-          ← BACK TO LOBBY
+          Back to the Pen
         </Link>
       </div>
     </div>
@@ -152,21 +150,11 @@ const HostResults = () => {
   const settledCount = races.filter(r => r.status === "settled").length;
 
   return (
-    <div className="min-h-screen pb-20" style={{ background: "var(--green)" }}>
-      <header
-        style={{
-          background: "var(--green)", borderBottom: "3px solid rgba(245,232,223,0.25)",
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          height: 64, padding: "0 18px", position: "sticky", top: 0, zIndex: 50,
-        }}
-      >
-        <Link to={`/scrum/${id}/lobby`} className="label" style={{ color: "var(--cream)", textDecoration: "none" }}>← LOBBY</Link>
-        <span className="display" style={{ fontSize: 22, color: "var(--cream)" }}>RESULTS</span>
-        <span className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>{settledCount}/{races.length}</span>
-      </header>
+    <div className="turf">
+      <PageHead title="Results" back="Pen" to={`/scrum/${id}/lobby`} right={<span className="meta">{settledCount}/{races.length}</span>} />
 
-      <main style={{ padding: "16px 18px", maxWidth: 420, margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ border: "3px solid rgba(245,232,223,0.25)", padding: 12, textAlign: "center" }}>
+      <main className="page">
+        <div style={{ border: "3px solid var(--ink)", background: "var(--green-deep)", padding: 12, textAlign: "center" }}>
           <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>
             {card?.trackName ?? "—"} · HOST ONLY
           </p>
@@ -187,7 +175,7 @@ const HostResults = () => {
             : null;
 
           return (
-            <div key={race.id} style={{ border: "3px solid rgba(245,232,223,0.25)", background: "var(--green)", opacity: isSettled ? 0.6 : 1 }}>
+            <div key={race.id} style={{ border: "3px solid var(--ink)", background: "var(--green-deep)", }}>
               {/* Race header */}
               <div style={{ padding: "10px 16px", borderBottom: "1.5px solid rgba(245,232,223,0.2)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <div>
@@ -218,7 +206,7 @@ const HostResults = () => {
                       onChange={e => setPlace(race.id, place, e.target.value)}
                       disabled={isSettled}
                       className="mono"
-                      style={{ flex: 1, background: "var(--green)", color: "var(--cream)", border: "1.5px solid rgba(245,232,223,0.3)", padding: "6px 8px", fontSize: 12, textTransform: "uppercase", outline: "none", opacity: isSettled ? 0.4 : 1 }}
+                      style={{ flex: 1, minWidth: 0, background: "var(--ink)", color: "var(--cream)", border: "2px solid var(--ink)", padding: "11px 8px", fontSize: 14, textTransform: "uppercase", outline: "none", opacity: isSettled ? 0.8 : 1 }}
                     >
                       <option value="">— PICK HORSE —</option>
                       {race.horses.map(h => (
@@ -236,14 +224,8 @@ const HostResults = () => {
                 <button
                   onClick={() => handleSettle(race.id)}
                   disabled={!canSettle || isSaving}
-                  className="display"
-                  style={{
-                    width: "100%", padding: "14px", fontSize: 16, letterSpacing: "0.06em",
-                    textTransform: "uppercase", border: 0, cursor: canSettle ? "pointer" : "not-allowed",
-                    background: canSettle ? "var(--cream)" : "rgba(245,232,223,0.15)",
-                    color: canSettle ? "var(--ink)" : "rgba(245,232,223,0.4)",
-                    opacity: isSaving ? 0.5 : 1,
-                  }}
+                  className="btn-retro btn-hot"
+                  style={{ borderWidth: "3px 0 0", boxShadow: "none", fontSize: 16 }}
                 >
                   {isSaving ? "SETTLING…" : "SETTLE RACE"}
                 </button>
@@ -253,7 +235,7 @@ const HostResults = () => {
         })}
 
         {settledCount === races.length && races.length > 0 && (
-          <div style={{ border: "3px solid rgba(245,232,223,0.25)", padding: 16, textAlign: "center" }}>
+          <div style={{ border: "3px solid var(--ink)", background: "var(--green-deep)", padding: 16, textAlign: "center" }}>
             <p className="display" style={{ fontSize: 24, color: "var(--cream)" }}>ALL DONE</p>
             <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginTop: 4 }}>ALL RACES SETTLED</p>
           </div>
