@@ -138,12 +138,12 @@ export class MascotStage {
     const s = f.prop > 0 && f.prop <= 1.001 && this.to === "sleep" ? f.prop : 0, q = this.to === "lost" ? this.blend : 0;
     const h = this.rig.get("cap").getWorldPosition(new Vector3());
     this.zs.forEach((o, i) => { const k = (this.poseT / 3.8 + i / 3) % 1, a = Math.sin(Math.min(1, k * 1.25) * Math.PI); o.visible = s > 0.02 && a > 0.02; o.scale.setScalar(Math.max(0.001, s * a * (0.55 + k * 0.7))); o.position.set(h.x + 34 + k * 46 + Math.sin(k * 7) * 7, h.y + 42 + k * 92, 80); o.rotation.z = Math.sin(k * 6 + i) * 0.22; });
-    this.huh.visible = q > 0.02; const b = Math.sin(this.poseT * 3.1); this.huh.position.set(h.x + 74, h.y + 62 + b * 5, 60); this.huh.scale.setScalar(Math.max(0.001, q * (1 + (1 - q) * q * 1.6))); this.huh.rotation.set(0, b * 0.35, b * 0.09 - 0.1);
+    this.huh.visible = q > 0.02; const b = Math.sin(this.poseT * 3.1); this.huh.position.set(h.x + 92, h.y + 74 + b * 5, 60); this.huh.scale.setScalar(Math.max(0.001, q * (1 + (1 - q) * q * 1.6))); this.huh.rotation.set(0, b * 0.35, b * 0.09 - 0.1);
   }
 
   setPose(p: PoseName) {
     if (p === this.to) return;
-    this.from = this.to; this.fromT = this.poseT; this.to = p; this.poseT = 0; this.blend = 0;
+    this.from = this.to; this.fromT = this.poseT; this.to = p; this.poseT = 0; this.blend = 0; this.rig.kick();
   }
 
   resize(w: number, h: number, dpr: number) {
