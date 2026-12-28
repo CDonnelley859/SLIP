@@ -82,11 +82,11 @@ export function poseAt(p: PoseName, t: number): Frame {
     }
     case "laugh": {
       // Helpless: the whole body heaves, the neck pumps, and he stamps a front hoof.
-      const T = 0.3, h = wave(t, T), late = wave(t, T, -0.2), roll = sin((t * TAU) / 1.6), stamp = wave(t, T * 2);
+      const T = 0.3, h = wave(t, T), late = wave(t, T, -0.2), roll = sin((t * TAU) / 1.2), stamp = wave(t, T * 2);
       f.body = { x: roll * 12, y: -8 - h * 24, pitch: 0.06 + roll * 0.05, roll: roll * 0.03, sq: 0.03 - h * 0.075 };
       f.neck = [0.2 + roll * 0.14 - late * 0.06, 0, 0.1 - late * 0.16]; f.head = [0.16 + roll * 0.08 + late * 0.14, -0.36, roll * 0.08];
       f.legs[0] = leg(84 + stamp * 22, stamp * 46, 34, stamp * 0.5, 16);
-      f.face = { ...GRIN, jaw: 0.3 + late * 0.24, happy: 1 }; f.tail = -0.3 + 0.28 * sin(t * 8); f.cap = 2 + (1 - late) * 9; f.ears = [0.3 * late, 0.3 * late];
+      f.face = { ...GRIN, jaw: 0.3 + late * 0.24, happy: 1 }; f.tail = -0.3 + 0.28 * sin((t * TAU) / 1.2 + 1); f.cap = 2 + (1 - late) * 9; f.ears = [0.3 * late, 0.3 * late];
       break;
     }
     case "sleep": {
