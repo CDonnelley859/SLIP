@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 
 const TABS = [
@@ -11,11 +11,10 @@ const TABS = [
 /** The top-level pages. Everything deeper has a back link and its own footer instead. */
 export const hasTabs = (path: string) => TABS.some(t => t.to === path);
 
-export const TabBar = () => {
-  const { pathname } = useLocation();
+export const TabBar = ({ path: pathname }: { path: string }) => {
   if (!hasTabs(pathname)) return null;
   return (
-    <motion.nav className="tabs" aria-label="Main" initial={{ y: "100%" }} animate={{ y: 0 }} transition={{ type: "spring", stiffness: 380, damping: 32 }}>
+    <nav className="tabs" aria-label="Main">
       <div className="tabs-in">
         {TABS.map(t => {
           const on = t.to === pathname;
@@ -28,6 +27,6 @@ export const TabBar = () => {
           );
         })}
       </div>
-    </motion.nav>
+    </nav>
   );
 };

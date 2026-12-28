@@ -7,7 +7,8 @@ import {
 } from "firebase/firestore";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
-import { Clock, Empty, Loading, fitType, timeLeft } from "@/components/race/Bits";
+import { Clock, Empty, TicketSkeleton, fitType, timeLeft } from "@/components/race/Bits";
+import { recall, remember, useKept } from "@/hooks/useKept";
 import { PageHead } from "@/components/race/PageHead";
 import { Standings } from "@/components/race/Standings";
 import {
@@ -46,14 +47,14 @@ const MegaHub = () => {
   const { userId } = useAuth();
   const navigate = useNavigate();
 
-  const [mega, setMega] = useState<MegaSlip | null>(null);
-  const [tracks, setTracks] = useState<TrackEntry[]>([]);
-  const [members, setMembers] = useState<{ userId: string; handle: string }[]>([]);
-  const [leaderboard, setLeaderboard] = useState<LeaderRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [mega, setMega] = useKept<MegaSlip | null>(`hub:${megaSlipId}`, null);
+  const [tracks, setTracks] = useKept<TrackEntry[]>(`hub:${megaSlipId}:tracks`, []);
+  const [members, setMembers] = useKept<{ userId: string; handle: string }[]>(`hub:${megaSlipId}:members`, []);
+  const [leaderboard, setLeaderboard] = useKept<LeaderRow[]>(`hub:${megaSlipId}:table`, []);
+  const [loading, setLoading] = useKept(`hub:${megaSlipId}:loading`, true);
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
-  const [myPickCounts, setMyPickCounts] = useState<Record<string, number>>({});
+  const [myPickCounts, setMyPickCounts] = useKept<Record<string, number>>(`hub:${megaSlipId}:counts`, {});
   const [pickedUserIds, setPickedUserIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -310,7 +311,13 @@ const MegaHub = () => {
     return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   }
 
-  if (loading) return <Loading label="Opening the hub" />;
+  tracks.forEach(t => remember(t.scrumId, { name: mega?.name, track: t.trackName }));
+  if (loading) return (
+    <div className="turf">
+      <PageHead title="Mega Slip" back="Paddock" to="/" />
+      <main className="page"><TicketSkeleton id={megaSlipId} title={recall(megaSlipId).name} rows={1} /></main>
+    </div>
+  );
 
   if (error) return (
     <div className="turf page-centre">
@@ -324,7 +331,7 @@ const MegaHub = () => {
       <PageHead title="Mega Slip" back="Paddock" to="/" />
 
       <main className="page">
-        <div className="ticket ticket-pink drop-in">
+        <div className="ticket ticket-pink" data-ticket={megaSlipId}>
           <div className="ticket-part ticket-top">
             <h1 className="display" style={{ fontSize: fitType(mega?.name ?? "", 42, 310), lineHeight: 0.95, textWrap: "balance" }}>{mega?.name}</h1>
             <p className="meta" style={{ marginTop: 10 }}>{tracks.length} TRACKS · {members.length} PLAYERS</p>
@@ -351,7 +358,7 @@ const MegaHub = () => {
                 const picked = myPickCounts[t.scrumId] ?? 0;
                 const done = t.raceCount > 0 && picked >= t.raceCount;
                 return (
-                  <article key={t.scrumId} className="ticket drop-in" style={{ "--i": i + 1 } as React.CSSProperties}>
+                  <article key={t.scrumId} data-ticket={t.scrumId} className="ticket drop-in" style={{ "--i": i + 1 } as React.CSSProperties}>
                     <div className="ticket-part ticket-top">
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 26 }}>
                         <span className="meta">{t.raceCount} RACES · {formatTime(t.postTime)}{t.isVirtual ? " · VIRTUAL" : ""}</span>

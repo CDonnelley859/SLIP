@@ -4,13 +4,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/firebase";
 import { computeUserStats, type StatSummary } from "@/lib/stats";
 import { Empty } from "@/components/race/Bits";
+import { useKept } from "@/hooks/useKept";
 import { PageHead } from "@/components/race/PageHead";
 import { StatBoard, StatSkeleton } from "@/components/race/StatBoard";
 
 const Stats = () => {
   const { userId } = useAuth();
-  const [stats, setStats] = useState<StatSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useKept<StatSummary | null>("form", null);
+  const [loading, setLoading] = useState(!stats);
 
   const [error, setError] = useState(false);
 

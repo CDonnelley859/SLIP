@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/firebase";
 import {
   collection, query, where, getDocs, doc, getDoc, updateDoc,
 } from "firebase/firestore";
 import { settleVirtualRaces } from "@/lib/virtualTrack";
-import { CountUp, Empty, Loading, fitType } from "@/components/race/Bits";
+import { Empty, TicketSkeleton, fitType } from "@/components/race/Bits";
+import { useKept } from "@/hooks/useKept";
+import { Pile, TurnOver, type PileHandle } from "@/components/race/Pile";
 import { PageHead } from "@/components/race/PageHead";
 import { PickLines } from "@/components/race/PickLines";
 import { Standings } from "@/components/race/Standings";
@@ -111,32 +113,31 @@ const Spindle = () => {
   const location = useLocation();
   // scrumId of the slip just sent — used to animate it in on arrival
   const newScrumId: string | undefined = (location.state as any)?.newScrumId;
-  const [items, setItems] = useState<CarouselItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const sent: CompletedSlip | undefined = (location.state as any)?.slip;
+  const [items, setItems] = useKept<CarouselItem[]>("spindle", []);
+  const [loading, setLoading] = useState(items.length === 0);
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
   const [visibleIdx, setVisibleIdx] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [expandedMegas, setExpandedMegas] = useState<Set<string>>(new Set());
   const [scrollToKey, setScrollToKey] = useState<string | null>(null);
-  const carouselRef = useRef<HTMLDivElement>(null);
+  const pile = useRef<PileHandle>(null);
+  const [tossing, setTossing] = useState<string | null>(null);
 
   // Visible carousel items — track slips only shown when their mega group is expanded
-  const visibleItems: CarouselItem[] = items.filter(item =>
+  const pieces: CarouselItem[] = sent && !items.some(i => itemKey(i) === sent.scrumId) ? [{ kind: "single", data: sent }, ...items] : items;
+  const visibleItems: CarouselItem[] = pieces.filter(item =>
     item.kind === "mega-track" ? expandedMegas.has(item.megaSlipId) : true
   );
 
   // After collapse, scroll back to the mega card
   useEffect(() => {
-    if (!scrollToKey || !carouselRef.current) return;
+    if (!scrollToKey) return;
     const idx = visibleItems.findIndex(item => itemKey(item) === scrollToKey);
     if (idx === -1) return;
-    const el = carouselRef.current;
-    requestAnimationFrame(() => {
-      el.scrollTo({ left: idx * el.clientWidth, behavior: "instant" as ScrollBehavior });
-      setVisibleIdx(idx);
-      setScrollToKey(null);
-    });
+    pile.current?.show(idx, false);
+    setScrollToKey(null);
   }, [visibleItems, scrollToKey]);
 
   function toggleExpand(megaSlipId: string) {
@@ -150,12 +151,6 @@ const Spindle = () => {
       next.has(megaSlipId) ? next.delete(megaSlipId) : next.add(megaSlipId);
       return next;
     });
-  }
-
-  function onCarouselScroll(e: React.UIEvent<HTMLDivElement>) {
-    const el = e.currentTarget;
-    const idx = Math.round(el.scrollLeft / el.clientWidth);
-    setVisibleIdx(idx);
   }
 
   function toggleFlip(key: string) {
@@ -172,6 +167,11 @@ const Spindle = () => {
     try {
       // Hide rather than delete: keeps picks so Stats / standings stay correct
       await updateDoc(doc(db, "scrums", scrumId), { [`spindleHidden.${userId}`]: true });
+      // The top slip gets thrown away, then the next one straightens up
+      setTossing(scrumId);
+      await new Promise(done => setTimeout(done, 340));
+      setTossing(null);
+      pile.current?.settle();
       setItems(prev => prev.filter(item =>
         !(item.kind === "single" && item.data.scrumId === scrumId)
       ));
@@ -422,19 +422,16 @@ const Spindle = () => {
     })();
   }, [userId]);
 
-  // After items load, scroll to the newly-sent slip (if we arrived from a send action)
-  useEffect(() => {
-    if (!newScrumId || !carouselRef.current || items.length === 0) return;
-    const idx = visibleItems.findIndex(item =>
-      (item.kind === "single" || item.kind === "mega-track") && item.data.scrumId === newScrumId
-    );
-    if (idx === -1) return;
-    requestAnimationFrame(() => {
-      const el = carouselRef.current;
-      if (!el) return;
-      el.scrollTo({ left: idx * el.clientWidth, behavior: "instant" as ScrollBehavior });
-      setVisibleIdx(idx);
-    });
+  // The slip just sent lands on the pile as the page arrives
+  const landed = useRef(false);
+  useLayoutEffect(() => {
+    if (!newScrumId) return;
+    const idx = visibleItems.findIndex(item => item.kind !== "mega-summary" && item.data.scrumId === newScrumId);
+    if (idx !== -1) pile.current?.show(idx, false);
+    if (landed.current) return;
+    landed.current = true;
+    const t = setTimeout(() => { pile.current?.jolt(); navigator.vibrate?.(30); }, 300);
+    return () => { clearTimeout(t); landed.current = false; };
   }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const currentItem = visibleItems[visibleIdx];
@@ -443,12 +440,13 @@ const Spindle = () => {
 
   // ── The printed ticket shared by single slips, mega tracks and mega summaries ──
   function renderTicket(o: {
+    id: string;
     title: string; meta: string; badge?: string; points: number; pointsLabel: string;
     rank: number | null; rankLabel: string; members: number; extra?: React.ReactNode;
     isFlipped: boolean; leaderboard: LeaderboardEntry[]; front: React.ReactNode;
   }) {
     return (
-      <div className="ticket">
+      <div className="ticket" data-ticket={o.id}>
         <div className="ticket-part ticket-top" style={{ padding: "22px 18px 18px" }}>
           {o.badge && <span className="tag tag-hot" style={{ marginBottom: 10 }}>{o.badge}</span>}
           <h2 className="display" style={{ fontSize: fitType(o.title, 40, 300), lineHeight: 0.95, textWrap: "balance" }}>{o.title}</h2>
@@ -457,7 +455,7 @@ const Spindle = () => {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginTop: 18 }}>
             <div>
               <div className="meta">{o.pointsLabel}</div>
-              <div className="display" style={{ fontSize: "clamp(42px, 14.3vw, 56px)", whiteSpace: "nowrap", lineHeight: 0.9 }}><CountUp value={o.points} /><span style={{ fontSize: 14, marginLeft: 6 }}>PTS</span></div>
+              <div className="display" style={{ fontSize: "clamp(42px, 14.3vw, 56px)", whiteSpace: "nowrap", lineHeight: 0.9 }}>{o.points}<span style={{ fontSize: 14, marginLeft: 6 }}>PTS</span></div>
             </div>
             {o.rank && (
               <div style={{ textAlign: "right" }}>
@@ -468,21 +466,12 @@ const Spindle = () => {
           </div>
         </div>
         <div className="ticket-part ticket-bottom" style={{ padding: "18px 18px 26px" }}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={o.isFlipped ? "table" : "picks"}
-              initial={{ rotateX: 88, opacity: 0.4 }} animate={{ rotateX: 0, opacity: 1 }} exit={{ rotateX: -88, opacity: 0.4 }}
-              transition={{ duration: 0.17, ease: "easeOut" }}
-              style={{ transformPerspective: 900, transformOrigin: "50% 0" }}
-            >
-              {o.isFlipped ? (
-                <>
-                  <h3 className="display" style={{ fontSize: 18, marginBottom: 12 }}>Final standings</h3>
-                  <Standings rows={o.leaderboard.map(e => ({ ...e, id: e.userId }))} />
-                </>
-              ) : o.front}
-            </motion.div>
-          </AnimatePresence>
+          {o.isFlipped ? (
+            <>
+              <h3 className="display" style={{ fontSize: 18, marginBottom: 12 }}>Final standings</h3>
+              <Standings rows={o.leaderboard.map(e => ({ ...e, id: e.userId }))} />
+            </>
+          ) : o.front}
         </div>
       </div>
     );
@@ -493,15 +482,15 @@ const Spindle = () => {
       ? new Date(s.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase()
       : "";
     return renderTicket({
-      title: s.trackName, meta: [s.scrumName, dateStr].filter(Boolean).join(" · "), badge,
+      id: s.scrumId, title: s.trackName, meta: [s.scrumName, dateStr].filter(Boolean).join(" · "), badge,
       points: s.totalPoints, pointsLabel: "TOTAL", rank: s.rank, rankLabel: "RANK", members: s.totalMembers,
-      isFlipped, leaderboard: s.leaderboard, front: <PickLines lines={s.lines} />,
+      isFlipped, leaderboard: s.leaderboard, front: <PickLines lines={s.lines} still />,
     });
   }
 
   function renderMegaSummaryCard(mega: MegaGroupSlip, isFlipped: boolean, isExpanded: boolean) {
     return renderTicket({
-      title: mega.groupName, meta: `${mega.tracks.length} TRACK${mega.tracks.length !== 1 ? "S" : ""}`, badge: "Mega group",
+      id: mega.megaSlipId, title: mega.groupName, meta: `${mega.tracks.length} TRACK${mega.tracks.length !== 1 ? "S" : ""}`, badge: "Mega group",
       points: mega.myTotalPoints, pointsLabel: "COMBINED TOTAL", rank: mega.overallRank, rankLabel: "OVERALL RANK", members: mega.totalMembers,
       extra: (
         <button onClick={() => toggleExpand(mega.megaSlipId)} aria-expanded={isExpanded} className="label link">
@@ -527,13 +516,18 @@ const Spindle = () => {
     });
   }
 
-  if (loading) return <Loading label="Sorting the slips" />;
+  if (loading && visibleItems.length === 0) return (
+    <div className="turf">
+      <PageHead title="The Spindle" />
+      <main className="page"><TicketSkeleton rows={4} /></main>
+    </div>
+  );
 
   return (
     <div className="turf" style={{ overflowX: "clip" }}>
       <PageHead
         title="The Spindle"
-        right={currentItem && <button onClick={() => toggleFlip(currentKey)} className="label link">{isCurrentFlipped ? "Picks" : "Table"}</button>}
+        right={currentItem && !(currentItem.kind !== "mega-summary" && currentItem.data === sent) && <button onClick={() => toggleFlip(currentKey)} className="label link">{isCurrentFlipped ? "Picks" : "Table"}</button>}
       />
 
       <main style={{ paddingBottom: 90 }}>
@@ -541,33 +535,28 @@ const Spindle = () => {
           <div className="page"><Empty title="No slips yet">Finish a day's racing and send your slip here.</Empty></div>
         ) : (
           <div style={{ position: "relative" }}>
-            <div
-              ref={carouselRef}
-              className="flex overflow-x-auto snap-x snap-mandatory"
-              style={{ scrollbarWidth: "none", padding: "18px 0 18px" }}
-              onScroll={onCarouselScroll}
-            >
-              {visibleItems.map((item) => {
-                const key = itemKey(item);
-                const isFlipped = flipped.has(key);
-                const isNew = !!newScrumId && item.kind !== "mega-summary" && item.data.scrumId === newScrumId;
-                return (
-                  <div key={key} className="flex-shrink-0 snap-center" style={{ width: "100%", display: "flex", justifyContent: "center", padding: "0 20px" }}>
-                    <motion.div
-                      style={{ width: "100%", maxWidth: 440 }}
-                      initial={isNew ? { y: -window.innerHeight } : false}
-                      animate={{ y: 0 }}
-                      transition={{ type: "spring", stiffness: 230, damping: 17, delay: 0.15 }}
-                    >
-                        {item.kind === "mega-summary"
-                          ? renderMegaSummaryCard(item.data, isFlipped, expandedMegas.has(item.data.megaSlipId))
-                          : renderSlipCard(item.data, isFlipped, item.kind === "mega-track" ? `Part of ${item.groupName}` : undefined)}
-                    </motion.div>
-                  </div>
-                );
-              })}
-            </div>
-            {visibleItems.length > 1 && <p className="meta" style={{ textAlign: "center" }}>SLIP {visibleIdx + 1} OF {visibleItems.length} · SWIPE FOR MORE</p>}
+            <Pile ref={pile} onTop={setVisibleIdx} slips={visibleItems.map(item => {
+              const key = itemKey(item);
+              return {
+                key,
+                node: (
+                  <motion.div animate={tossing === key ? { x: "115vw", y: 30, rotate: 14 } : { x: 0, y: 0, rotate: 0 }} transition={tossing === key ? { duration: 0.34, ease: [0.5, -0.15, 0.9, 0.6] } : { duration: 0 }}>
+                    <TurnOver back={flipped.has(key)}>
+                      {back => item.kind === "mega-summary"
+                        ? renderMegaSummaryCard(item.data, back, expandedMegas.has(item.data.megaSlipId))
+                        : renderSlipCard(item.data, back, item.kind === "mega-track" ? `Part of ${item.groupName}` : undefined)}
+                    </TurnOver>
+                  </motion.div>
+                ),
+              };
+            })} />
+            {visibleItems.length > 1 && (
+              <div className="pile-nav">
+                <button onClick={() => pile.current?.show(visibleIdx - 1)} disabled={visibleIdx === 0} aria-label="Previous slip">←</button>
+                <span className="meta" aria-live="polite">SLIP {visibleIdx + 1} OF {visibleItems.length}</span>
+                <button onClick={() => pile.current?.show(visibleIdx + 1)} disabled={visibleIdx >= visibleItems.length - 1} aria-label="Next slip">→</button>
+              </div>
+            )}
 
             {/* only single slips can be taken off, from the standings side */}
             {currentItem?.kind === "single" && isCurrentFlipped && (

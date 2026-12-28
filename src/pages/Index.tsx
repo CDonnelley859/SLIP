@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { Clock, Empty, Stamp, fitType, timeLeft } from "@/components/race/Bits";
 import { CodeInput } from "@/components/race/CodeInput";
+import { remember, useKept } from "@/hooks/useKept";
 import { Wordmark } from "@/components/race/Wordmark";
 import { useNavigate } from "react-router-dom";
 
@@ -26,10 +27,10 @@ const Index = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [cards, setCards] = useState<Card[]>([]);
-  const [activeSlips, setActiveSlips] = useState<ActiveSlip[]>([]);
+  const [cards, setCards] = useKept<Card[]>("home:cards", []);
+  const [activeSlips, setActiveSlips] = useKept<ActiveSlip[]>("home:slips", []);
   const [syncing, setSyncing] = useState(false);
-  const [slipsLoading, setSlipsLoading] = useState(true);
+  const [slipsLoading, setSlipsLoading] = useKept("home:loading", true);
   const [now, setNow] = useState(Date.now());
   const carouselRef = useRef<HTMLDivElement>(null);
   const hasAutoScrolled = useRef(false);
@@ -53,12 +54,9 @@ const Index = () => {
     // All started → show the most recently started one (last in sorted list)
     if (targetIdx === -1) targetIdx = cards.length - 1;
     if (targetIdx === 0) return; // already at the right position
-    requestAnimationFrame(() => {
-      const el = carouselRef.current;
-      if (!el) return;
-      const targetEl = el.children[targetIdx] as HTMLElement | undefined;
-      if (targetEl) el.scrollTo({ left: targetEl.offsetLeft - 18, behavior: "instant" as ScrollBehavior });
-    });
+    const el = carouselRef.current;
+    const targetEl = el.children[targetIdx] as HTMLElement | undefined;
+    if (targetEl) el.scrollTo({ left: targetEl.offsetLeft - 18, behavior: "instant" as ScrollBehavior });
   }, [cards]);
 
   // Keep ref in sync so the interval always sees latest cards without resetting
@@ -86,7 +84,7 @@ const Index = () => {
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState("");
 
-  const [activeMegas, setActiveMegas] = useState<MegaSlip[]>([]);
+  const [activeMegas, setActiveMegas] = useKept<MegaSlip[]>("home:megas", []);
   const [crews, setCrews] = useState<Crew[]>([]);
   const [selectedCrewId, setSelectedCrewId] = useState<string | null>(null);
   const [showCrewPicker, setShowCrewPicker] = useState(false);
@@ -412,6 +410,7 @@ const Index = () => {
             await batch.commit();
           }
         }
+        remember(scrumId, { name, track: selectedCards[0].trackName });
         navigate(`/scrum/${scrumId}/lobby`);
       }
     } catch (err: any) {
@@ -457,6 +456,8 @@ const Index = () => {
     }
   }
 
+  activeSlips.forEach(s => remember(s.scrumId, { name: s.scrumName, track: s.trackName }));
+  activeMegas.forEach(m => remember(m.id, { name: m.name }));
   const hasGroups = activeSlips.length > 0 || activeMegas.length > 0;
   const field = (label: string, value: string, set: (v: string) => void, max: number, placeholder?: string) => (
     <label style={{ display: "block" }}>
@@ -490,7 +491,7 @@ const Index = () => {
                   const left = s.nextRaceTime ? timeLeft(s.nextRaceTime, now) : null;
                   const [to, action] = s.toPick > 0 ? ["gallop", "Pick horses"] : ["slip", s.allSettled ? "See result" : "Show slips"];
                   return (
-                    <article key={s.scrumId} className={`ticket ticket-slim drop-in ${s.allSettled ? "ticket-pink" : ""}`} style={{ "--i": i } as React.CSSProperties}>
+                    <motion.article layout="position" key={s.scrumId} data-ticket={s.scrumId} className={`ticket ticket-slim drop-in ${s.allSettled ? "ticket-pink" : ""}`} style={{ "--i": i } as React.CSSProperties}>
                       <Link to={`/scrum/${s.scrumId}/lobby`} className="ticket-part ticket-top" style={{ display: "block" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 24 }}>
                           <span className="meta">{s.trackName}</span>
@@ -509,12 +510,12 @@ const Index = () => {
                         </div>
                         <Link to={`/scrum/${s.scrumId}/${to}`} className={`btn-retro btn-small ${s.toPick > 0 ? "btn-hot" : "btn-paper"}`}>{action}</Link>
                       </div>
-                    </article>
+                    </motion.article>
                   );
                 })}
 
                 {activeMegas.map((mega, i) => (
-                  <article key={mega.id} className="ticket ticket-slim drop-in" style={{ "--i": i + activeSlips.length } as React.CSSProperties}>
+                  <motion.article layout="position" key={mega.id} data-ticket={mega.id} className="ticket ticket-slim drop-in" style={{ "--i": i + activeSlips.length } as React.CSSProperties}>
                     <Link to={`/mega/${mega.id}/hub`} className="ticket-part ticket-top" style={{ display: "block" }}>
                       <span className="meta">MEGA GROUP</span>
                       <h3 className="display" style={{ fontSize: fitType(mega.name, 28, 300), lineHeight: 1, marginTop: 6 }}>{mega.name}</h3>
@@ -523,7 +524,7 @@ const Index = () => {
                       <span className="meta">{mega.scrumIds.length} TRACKS</span>
                       <Link to={`/mega/${mega.id}/hub`} className="btn-retro btn-small btn-paper">View hub</Link>
                     </div>
-                  </article>
+                  </motion.article>
                 ))}
               </div>
             )}

@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { TabBar } from "@/components/race/TabBar";
 
-const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><TabBar /></MemoryRouter>);
+const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><TabBar path={path} /></MemoryRouter>);
 
 describe("TabBar", () => {
   it("marks the page you are on", () => {

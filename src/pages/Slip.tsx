@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/firebase";
 import { syncResults } from "@/lib/racingApi";
@@ -11,7 +11,8 @@ import {
 } from "firebase/firestore";
 import { toast } from "sonner";
 import { Confetti } from "@/components/race/Confetti";
-import { CountUp, Empty, Loading, fitType } from "@/components/race/Bits";
+import { CountUp, Empty, TicketSkeleton, fitType } from "@/components/race/Bits";
+import { recall } from "@/hooks/useKept";
 import { PageHead } from "@/components/race/PageHead";
 import { PickLines } from "@/components/race/PickLines";
 
@@ -68,15 +69,42 @@ const Slip = () => {
   const [notFound, setNotFound] = useState(false);
   const [printing, setPrinting] = useState(printOnLoad); // blank until animation if coming from Gallop
 
-  // Print animation — randomly picks one of three receipt-feed styles.
-  const printAnim = useMemo(() => {
-    const feeds = [
-      { y: ["-101%", "0%"], times: [0, 1], duration: 1.6 },
-      { y: ["-101%", "-66%", "-66%", "-28%", "-28%", "0%"], times: [0, 0.22, 0.36, 0.62, 0.76, 1], duration: 2.1 },
-      { y: ["-101%", "-72%", "-72%", "-48%", "-48%", "-24%", "-24%", "0%"], times: [0, 0.16, 0.28, 0.42, 0.54, 0.7, 0.8, 1], duration: 2.4 },
-    ];
-    return { ...feeds[Math.floor(Math.random() * feeds.length)], ease: "linear" as const };
-  }, []);
+  const paper = useRef<HTMLDivElement>(null);
+  const printer = useRef<HTMLDivElement>(null);
+  const [feeding, setFeeding] = useState(false);
+  const calm = useReducedMotion();
+  const paperY = useMotionValue(0);
+  const paperTilt = useMotionValue(0);
+  const paperScale = useMotionValue(1);
+
+  // Printing: the paper comes up out of the printer a line at a time, then gets torn off
+  useLayoutEffect(() => {
+    if (!ready || !printing || !paper.current || !printer.current) return;
+    if (calm) { setPrinting(false); return; }
+    const top = paper.current.getBoundingClientRect().top;
+    const travel = printer.current.getBoundingClientRect().top - top + 11;
+    const bottomOf = (el: Element) => el.getBoundingClientRect().bottom - top;
+    const stops = [...paper.current.querySelectorAll(".ticket-top, [data-line]")].map(bottomOf).filter(b => b < travel - 20);
+    paperY.set(travel);
+
+    let live = true;
+    (async () => {
+      await new Promise(done => setTimeout(done, 380)); // the footer is still turning into the printer
+      if (!live) return;
+      setFeeding(true);
+      for (const [i, out] of [...stops, travel].entries()) {
+        await animate(paperY, travel - out, { duration: i === 0 ? 0.5 : 0.17, ease: i === 0 ? [0.3, 0, 0.3, 1] : [0.4, 0, 0.2, 1] });
+        await new Promise(done => setTimeout(done, 70));
+        if (!live) return;
+      }
+      setFeeding(false);
+      navigator.vibrate?.([12, 40, 20]);
+      animate(paperTilt, [0, -1.6, 0], { duration: 0.5, times: [0, 0.3, 1], ease: ["easeOut", [0.3, 1.6, 0.5, 1]] });
+      animate(paperY, [0, -16, 0], { duration: 0.5, times: [0, 0.3, 1], ease: ["easeOut", [0.3, 1.6, 0.5, 1]] });
+      setPrinting(false);
+    })();
+    return () => { live = false; };
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const touchStartX = useRef<number | null>(null);
   // Always-current ref so onSnapshot/interval don't capture a stale viewUserId
@@ -354,20 +382,33 @@ const Slip = () => {
     if (before === null ? readyToSend && wins > 0 : wins > before) setBurst(b => b + 1);
   }, [ready, isOwnSlip, lines.length, wins, readyToSend]);
 
+  // Lift the slip off the page. The move to the Spindle then drops it on the pile.
   async function handleSendToSpindle() {
     if (!id || !userId || sending) return;
     setSending(true);
-    // Animation plays — Firestore write + navigate happens in onSendAnimComplete
-  }
-
-  async function onSendAnimComplete() {
-    if (!sending) return;
+    const lift = { type: "spring", stiffness: 380, damping: 22 } as const;
+    animate(paperY, -10, lift);
+    animate(paperTilt, -2.2, lift);
+    const lifted = animate(paperScale, 1.04, lift);
     try {
-      await updateDoc(doc(db, "scrums", id!), {
-        [`spindleSent.${userId}`]: true,
-      });
-    } catch { }
-    navigate("/spindle", { state: { newScrumId: id } });
+      await Promise.all([updateDoc(doc(db, "scrums", id), { [`spindleSent.${userId}`]: true }), lifted]);
+    } catch {
+      toast.error("Couldn't send your slip. Try again.");
+      [paperY, paperTilt].forEach(v => animate(v, 0, lift));
+      animate(paperScale, 1, lift);
+      setSending(false);
+      return;
+    }
+    navigate("/spindle", {
+      state: {
+        newScrumId: id,
+        // Printed on the pile at once, until the Spindle has loaded its own copy
+        slip: {
+          scrumId: id, scrumName: scrum?.name ?? "", trackName: card?.trackName ?? "", date: card?.raceDate ?? "",
+          totalPoints: myTotal, rank: myRank, totalMembers: playerCount, lines, leaderboard: [],
+        },
+      },
+    });
   }
 
   async function handleRefresh() {
@@ -402,11 +443,25 @@ const Slip = () => {
     : myRank <= 3 ? "In the frame"
     : "Also ran";
 
-  if (!ready) return <Loading label="Fetching the slip" />;
+  const printerBar = (
+    <motion.div key="printer" className="printer foot" data-feeding={feeding} role="status" exit={{ y: "110%" }} transition={{ duration: 0.28, ease: "easeIn" }}>
+      <div ref={printer} className="printer-slot" />
+      <div className="printer-in display"><span>Printing…</span></div>
+    </motion.div>
+  );
+
+  if (!ready) return (
+    <div className="turf">
+      <PageHead title="The Slip" back={backLabel} to={backTo} />
+      {printing ? printerBar : (
+        <main className="page" style={{ paddingTop: 54 }}><TicketSkeleton id={id} title={recall(id).track} meta={recall(id).name} max={46} rows={4} /></main>
+      )}
+    </div>
+  );
 
   return (
     <div className="turf" style={{ touchAction: "pan-y", overflowX: "clip" }}>
-      <PageHead title={printing ? "Printing…" : "The Slip"} back={backLabel} to={backTo} />
+      <PageHead title="The Slip" back={backLabel} to={backTo} />
       {burst > 0 && <Confetti key={burst} />}
 
       <main className="page" style={{ paddingTop: 0, paddingBottom: readyToSend ? 170 : 72, gap: 16 }}>
@@ -429,8 +484,7 @@ const Slip = () => {
           ))}
         </div>
 
-        {/* While printing, paper only shows below the slot */}
-        <div style={{ clipPath: printing ? "inset(0 -24px -2000px -24px)" : undefined }}>
+        <div>
           <AnimatePresence mode="wait" custom={slideDir}>
             <motion.div
               key={slideKey}
@@ -446,20 +500,8 @@ const Slip = () => {
               onTouchStart={onTouchStart}
               onTouchEnd={onTouchEnd}
             >
-              {/* Send to the spindle: crouch, then fly */}
-              <motion.div
-                animate={sending ? { y: [0, 14, -window.innerHeight * 1.3], scaleY: [1, 0.96, 1.06], rotate: [0, -1, 9] } : { y: 0, scaleY: 1, rotate: 0 }}
-                transition={sending ? { duration: 0.62, times: [0, 0.3, 1], ease: ["easeOut", "easeIn"] } : { duration: 0 }}
-                onAnimationComplete={() => { if (sending) onSendAnimComplete(); }}
-              >
-                {/* Feed the paper out of the slot */}
-                <motion.div
-                  initial={printOnLoad ? { y: "-101%" } : false}
-                  animate={{ y: printOnLoad ? printAnim.y : 0 }}
-                  transition={printOnLoad ? { delay: 0.35, duration: printAnim.duration, times: printAnim.times, ease: printAnim.ease } : { duration: 0 }}
-                  onAnimationComplete={() => { if (printing) setPrinting(false); }}
-                >
-                  <div className="ticket">
+              <motion.div ref={paper} style={{ y: paperY, rotate: paperTilt, scale: paperScale }}>
+                  <div className="ticket" data-ticket={id}>
                     <div className="ticket-part ticket-top" style={{ padding: "22px 18px 20px" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }} className="meta">
                         <span style={{ fontWeight: 700 }}>{isOwnSlip ? "YOUR SLIP" : `${currentPlayer?.handle ?? "—"}'S SLIP`}</span>
@@ -478,7 +520,7 @@ const Slip = () => {
                         <div>
                           <div className="meta">TOTAL</div>
                           <div className="display" style={{ fontSize: "clamp(44px, 14.8vw, 58px)", whiteSpace: "nowrap", lineHeight: 0.9 }}>
-                            <CountUp value={myTotal} delay={0.3} /><span style={{ fontSize: 14, marginLeft: 6 }}>PTS</span>
+                            <CountUp value={myTotal} delay={0.3} still={location.state?.printOnLoad} /><span style={{ fontSize: 14, marginLeft: 6 }}>PTS</span>
                           </div>
                         </div>
                         {myRank && !isFullyPending && (
@@ -495,10 +537,9 @@ const Slip = () => {
                     <div className="ticket-part ticket-bottom" style={{ padding: "16px 18px 24px" }}>
                       {lines.length === 0
                         ? <p style={{ textAlign: "center", padding: "20px 0" }}>No picks on this slip yet.</p>
-                        : <PickLines lines={lines} />}
+                        : <PickLines lines={lines} hold={printing} />}
                     </div>
                   </div>
-                </motion.div>
               </motion.div>
             </motion.div>
           </AnimatePresence>
@@ -506,7 +547,7 @@ const Slip = () => {
 
         {/* ── ACTIONS ── */}
         {!printing && !readyToSend && (
-          <div className="animate-fade-in" style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 6 }}>
+          <div className="fade-in" style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 6 }}>
             {lines.length > 0 && (
               <button onClick={handleShareSlip} className="btn-retro btn-hot">Share {isOwnSlip ? "my" : `${currentPlayer?.handle ?? ""}'s`} slip</button>
             )}
@@ -528,8 +569,11 @@ const Slip = () => {
         )}
       </main>
 
+      <AnimatePresence>{printing && printerBar}</AnimatePresence>
+
       {!printing && readyToSend && (
         <motion.div
+          className="foot"
           initial={{ y: "110%" }} animate={{ y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 20, delay: 0.6 }}
           style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 50, background: "var(--green-deep)", borderTop: "3px solid var(--ink)" }}
         >
