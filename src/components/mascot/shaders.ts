@@ -33,7 +33,13 @@ void main() {
 export const horseFrag = /* glsl */ `
 #include <common>
 varying float vNy; varying vec3 vN, vV, vP; varying vec4 vCol, vExt;
-uniform vec3 uLight, uInk;
+uniform vec3 uLight, uInk; uniform vec3 uDots; // dot lattice origin in pixels, then its pitch; pitch 0 is plain toon shading
+// printed halftone: how much ink (0 to 1) lands on this pixel for a tone. Dots swell, touch, then leave paper-coloured holes
+float dots(float tone, float turn) {
+  vec2 p = (gl_FragCoord.xy - uDots.xy) * 6.2832 / uDots.z; float c = cos(turn), s = sin(turn); p = mat2(c, s, -s, c) * p;
+  float cell = 0.5 + 0.25 * (cos(p.x) + cos(p.y)), soft = 1.1 / uDots.z;
+  return smoothstep(-soft, soft, tone * (1.0 + 2.0 * soft) - soft - (1.0 - cell));
+}
 // capped by the real pixel footprint, so a jump in the field never smears into a ghost line
 float aa(float d) { return clamp(0.5 - d / clamp(fwidth(d), 1e-4, 1.6 * length(fwidth(vP))), 0.0, 1.0); }
 void main() {
@@ -56,26 +62,31 @@ void main() {
   float nl = dot(n, uLight);
   float shade = smoothstep(-0.06, 0.02, nl + 0.12);
   float form = smoothstep(-0.2, 1.0, nl);
-  vec3 col = base * mix(0.70, 1.0, shade) * mix(0.95, 1.07, form);
-  col = mix(col, col * vec3(0.93, 0.9, 1.0), 1.0 - shade);
+  bool print = uDots.z > 0.0;
+  vec3 dark = mix(base * base, base * 0.5, 0.45); // the second ink: same hue, deeper
+  float tone = clamp((0.42 - nl) / 0.62, 0.0, 1.0);
+  vec3 col = print ? mix(base * 1.06, dark, dots(tone * tone * (3.0 - 2.0 * tone), 0.7854)) : base * mix(0.70, 1.0, shade) * mix(0.95, 1.07, form);
+  if (!print) col = mix(col, col * vec3(0.93, 0.9, 1.0), 1.0 - shade);
   float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   if (mat > 0.5 && mat < 1.5) {           // hooves, hair, goggle frames
     vec3 h = normalize(uLight + v);
     float sp = dot(n, h);
-    col += vec3(0.02, 0.17, 0.14) * smoothstep(0.80, 0.84, sp) * 0.5;
+    if (print) col = mix(base, vec3(0.07, 0.42, 0.31), dots(smoothstep(0.62, 1.02, sp), 0.7854));
+    else col += vec3(0.02, 0.17, 0.14) * smoothstep(0.80, 0.84, sp) * 0.5;
     col = mix(col, vec3(1.0, 0.992, 0.95), smoothstep(0.972, 0.976, sp));
-    col += vec3(0.03, 0.2, 0.16) * fr * 0.35;
+    if (!print) col += vec3(0.03, 0.2, 0.16) * fr * 0.35;
   } else if (mat > 4.5 && mat < 5.5) {    // mane and tail: near-black green with one teal sheen
     float sp = dot(n, normalize(uLight * 0.8 + v));
-    col += vec3(0.02, 0.135, 0.11) * smoothstep(0.88, 0.94, sp);
-    col += vec3(0.02, 0.12, 0.10) * smoothstep(0.55, 0.6, fr) * shade;
-  } else {
+    if (print) col = mix(base, vec3(0.07, 0.42, 0.31), dots(smoothstep(0.55, 1.05, sp), 0.7854));
+    else col += vec3(0.02, 0.135, 0.11) * smoothstep(0.88, 0.94, sp);
+    if (!print) col += vec3(0.02, 0.12, 0.10) * smoothstep(0.55, 0.6, fr) * shade;
+  } else if (!print) {
     col += base * fr * 0.22 * shade;
   }
   if (mat > 2.5 && mat < 3.5) {           // teeth: bite line plus gaps
     float g = abs(fract(vExt.x / 11.0) - 0.5) * 11.0 - 0.45;
     float l = min(g, abs(vExt.y) - 0.9) + smoothstep(0.86, 0.97, abs(vNy)) * 60.0;
-    col = mix(base * mix(0.86, 1.0, shade), uInk * 1.5, aa(l) * 0.85);
+    col = mix(base * (print ? 1.0 : mix(0.86, 1.0, shade)), uInk * 1.5, aa(l) * 0.85);
   }
   col = mix(col, uInk, aa(vExt.z) * 1.0);
   gl_FragColor = vec4(col, 1.0);

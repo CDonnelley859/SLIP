@@ -60,8 +60,10 @@ export class MascotStage {
   private rig!: Rig;
   private u = {
     uShut: { value: 0 }, uFrown: { value: 0 }, uHull: { value: 1.6 }, uPx: { value: 0 },
-    uLight: { value: new Vector3(0.42, 0.72, 0.62).normalize() }, uInk: { value: INK },
+    uLight: { value: new Vector3(0.42, 0.72, 0.62).normalize() }, uInk: { value: INK }, uDots: { value: new Vector3() },
   };
+  /** Printed-dot shading. Off gives plain toon shading. */
+  halftone = true;
   private eyes: ShaderMaterial[] = [];
   private shadow!: Mesh;
   private turn = new Group(); private zs: Group[] = []; private huh = new Group();
@@ -172,12 +174,21 @@ export class MascotStage {
     (this.shadow.material as MeshBasicMaterial).opacity = 0.22 * so;
     this.turn.rotation.y = this.yaw + f.turn;
     this.frame(f); this.scene.updateMatrixWorld(true); this.moveProps(f);
+    const { x: w, y: h } = this.size;
+    this.dots(w, h);
     const s = renderer(); if (s.lost) return;
-    const { x: w, y: h } = this.size, el = s.gl.domElement;
+    const el = s.gl.domElement;
     if (el.width < w || el.height < h) s.gl.setSize(Math.max(el.width, w), Math.max(el.height, h), false);
     s.gl.setViewport(0, 0, w, h); s.gl.setScissor(0, 0, w, h); s.gl.setScissorTest(true);
     s.gl.render(this.scene, this.camera);
     this.ctx.clearRect(0, 0, w, h); this.ctx.drawImage(el, 0, el.height - h, w, h, 0, 0, w, h);
+  }
+
+  /** Pin the dots to his chest so they travel with him, and keep them big enough to read in the smallest slot. */
+  private dots(w: number, h: number) {
+    this.camera.updateMatrixWorld();
+    const c = this.rig.get("chest").getWorldPosition(new Vector3()), a = c.clone().project(this.camera), perUnit = 0.8 * this.dpr / this.u.uPx.value / c.distanceTo(this.camera.position);
+    this.u.uDots.value.set((a.x + 1) * w / 2, (a.y + 1) * h / 2, this.halftone ? Math.max(9.5 * perUnit, 3 * this.dpr, 4.2) : 0);
   }
 
   /** Fit the pose's box whatever shape the slot is. */
