@@ -22,11 +22,11 @@ export const Standings = ({ rows }: { rows: StandingsRow[] }) => {
             <span className="display" style={{ fontSize: 22, minWidth: 24 }}>{i + 1}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="display" style={{ fontSize: 18, lineHeight: 1.05, overflowWrap: "anywhere" }}>{r.handle}</div>
-              <div className="meta" style={{ marginTop: 3 }}>
-                {r.picked === false ? "NOT PICKED YET" : `${r.wins}W · ${r.places}P · ${r.shows}S`}
+              <div className="meta lane-meta">
+                <span>{r.picked === false ? "NOT PICKED YET" : `${r.wins}W · ${r.places}P · ${r.shows}S`}</span>
+                {r.action}
               </div>
             </div>
-            {r.action}
             <div className="display" style={{ fontSize: 30, lineHeight: 1 }}>
               <CountUp value={r.points} /><span style={{ fontSize: 12, marginLeft: 4 }}>PTS</span>
             </div>

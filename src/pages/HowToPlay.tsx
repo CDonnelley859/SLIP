@@ -158,7 +158,7 @@ const STEPS: Step[] = [
         <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 10 }}>
           {[
             { step: "01", text: "Swipe or tap the race numbers to move between races." },
-            { step: "02", text: "Tap a horse to pick it. You'll feel a buzz." },
+            { step: "02", text: "Tap a horse to pick it. You'll feel a buzz, then the next race comes up." },
             { step: "03", text: "Once a race goes off, that pick is locked — but open races are still fair game." },
           ].map(s => (
             <div key={s.step} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>

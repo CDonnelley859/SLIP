@@ -365,8 +365,8 @@ const MegaHub = () => {
                       <p className="meta" style={{ marginTop: 6 }}>{done ? "ALL PICKED" : `${picked}/${t.raceCount} PICKED`}</p>
                     </div>
                     <div className="ticket-part ticket-bottom" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 18px 16px" }}>
-                      <button onClick={() => navigate(`/scrum/${t.scrumId}/slip`)} className="label link">Show slips</button>
-                      <button onClick={() => navigate(`/scrum/${t.scrumId}/gallop`)} className="btn-retro btn-hot btn-small">{done ? "Change picks" : "Pick horses"}</button>
+                      <button onClick={() => navigate(`/scrum/${t.scrumId}/${done ? "gallop" : "slip"}`)} className="label link">{done ? "Change picks" : "Show slips"}</button>
+                      <button onClick={() => navigate(`/scrum/${t.scrumId}/${done ? "slip" : "gallop"}`)} className="btn-retro btn-hot btn-small">{done ? "Show slips" : "Pick horses"}</button>
                     </div>
                   </article>
                 );

@@ -8,7 +8,7 @@ import { createMegaSlip, joinMegaSlip, getMegaSlipsForUser, type MegaSlip } from
 import { uniqueJoinCode } from "@/lib/codes";
 import { getCrewsForUser, type Crew } from "@/lib/crews";
 import {
-  collection, getDocs, query, where, doc, getDoc, setDoc, deleteDoc, writeBatch, updateDoc,
+  collection, getDocs, query, where, doc, getDoc, setDoc, writeBatch, updateDoc,
 } from "firebase/firestore";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
@@ -19,7 +19,7 @@ import { Wordmark } from "@/components/race/Wordmark";
 import { useNavigate } from "react-router-dom";
 
 type Card = { id: string; trackName: string; tagline?: string; raceDate: string; postTime: string; raceCount: number; isVirtual?: boolean };
-type ActiveSlip = { scrumId: string; scrumName: string; trackName: string; completed: number; total: number; settled: number; nextRaceTime: string | null; allSettled: boolean };
+type ActiveSlip = { scrumId: string; scrumName: string; trackName: string; completed: number; total: number; settled: number; nextRaceTime: string | null; toPick: number; allSettled: boolean };
 
 
 const Index = () => {
@@ -88,13 +88,13 @@ const Index = () => {
   const [joinError, setJoinError] = useState("");
 
   const [activeMegas, setActiveMegas] = useState<MegaSlip[]>([]);
-  const [confirmLeaveScrumId, setConfirmLeaveScrumId] = useState<string | null>(null);
-  const [confirmLeaveMegaId, setConfirmLeaveMegaId] = useState<string | null>(null);
   const [crews, setCrews] = useState<Crew[]>([]);
   const [selectedCrewId, setSelectedCrewId] = useState<string | null>(null);
   const [showCrewPicker, setShowCrewPicker] = useState(false);
 
   const isMegaMode = selectedCards.length > 1;
+  const weekday = new Date(now).toLocaleDateString("en-GB", { weekday: "long" });
+  const suggestedName = isMegaMode ? `${weekday} mega` : `${selectedCards[0]?.trackName ?? ""} ${weekday}`.slice(0, 40);
 
   useEffect(() => { loadData(); }, [userId, location.key]);
 
@@ -259,6 +259,7 @@ const Index = () => {
         }
 
         const nowTs = Date.now();
+        const pickedRaces = new Set(picksSnap.docs.map(p => p.data().raceId));
         const nextRace = racesSnap.docs
           .filter(r => r.data().status !== "settled" && r.data().offTime)
           .map(r => r.data().offTime as string)
@@ -273,12 +274,16 @@ const Index = () => {
           total,
           settled,
           nextRaceTime: nextRace,
+          toPick: racesSnap.docs.filter(r => new Date(r.data().offTime).getTime() > nowTs && !pickedRaces.has(r.id)).length,
           allSettled,
         };
       })
     );
 
-    setActiveSlips(slipResults.filter(Boolean) as ActiveSlip[]);
+    // Groups that need you come first: picks to make, then results to collect
+    const urgency = (s: ActiveSlip) => s.toPick > 0 ? 0 : s.allSettled ? 1 : 2;
+    setActiveSlips((slipResults.filter(Boolean) as ActiveSlip[]).sort((a, b) =>
+      urgency(a) - urgency(b) || (a.nextRaceTime ?? "").localeCompare(b.nextRaceTime ?? "")));
 
     // Load active mega slips — exclude any where all races are fully settled
     try {
@@ -305,6 +310,12 @@ const Index = () => {
 
     setSlipsLoading(false);
   }
+
+  // Remember whether there were groups, so the space is only held for people who have some
+  const [hadGroups] = useState(() => localStorage.getItem("slip_has_groups") === "1");
+  useEffect(() => {
+    if (!slipsLoading) localStorage.setItem("slip_has_groups", activeSlips.length + activeMegas.length > 0 ? "1" : "0");
+  }, [slipsLoading, activeSlips.length, activeMegas.length]);
 
   async function handleRefresh() {
     setSyncing(true);
@@ -335,7 +346,8 @@ const Index = () => {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (selectedCards.length === 0 || !groupName.trim() || !userId) return;
+    if (selectedCards.length === 0 || !userId) return;
+    const name = groupName.trim() || suggestedName;
     setCreating(true);
     setCreateError("");
     const displayName = createName.trim() || handle;
@@ -344,7 +356,7 @@ const Index = () => {
       if (isMegaMode) {
         // Create a Mega Slip with all selected tracks
         const megaSlipId = await createMegaSlip(
-          groupName.trim(),
+          name,
           selectedCards.map(c => ({ id: c.id, trackName: c.trackName })),
           userId,
           displayName,
@@ -380,7 +392,7 @@ const Index = () => {
         const code = await uniqueJoinCode("scrums", 4);
         const scrumId = crypto.randomUUID();
         await setDoc(doc(db, "scrums", scrumId), {
-          cardId: selectedCards[0].id, hostId: userId, name: groupName.trim(),
+          cardId: selectedCards[0].id, hostId: userId, name,
           joinCode: code, showDetails: false, megaSlipId: null,
           crewId: selectedCrewId ?? null,
         });
@@ -446,67 +458,80 @@ const Index = () => {
     }
   }
 
-  async function handleLeave(scrumId: string) {
-    try {
-      await deleteDoc(doc(db, "scrumMembers", `${scrumId}_${userId}`));
-      setActiveSlips(prev => prev.filter(s => s.scrumId !== scrumId));
-      setConfirmLeaveScrumId(null);
-    } catch (err: any) {
-      toast.error(err.message);
-    }
-  }
-
-  async function handleLeaveMega(megaId: string) {
-    try {
-      await deleteDoc(doc(db, "megaSlipMembers", `${megaId}_${userId}`));
-      setActiveMegas(prev => prev.filter(m => m.id !== megaId));
-      setConfirmLeaveMegaId(null);
-    } catch (err: any) {
-      toast.error(err.message);
-    }
-  }
-
-  const today = new Date(now);
-  const field = (label: string, value: string, set: (v: string) => void, max: number, focus = false) => (
+  const hasGroups = activeSlips.length > 0 || activeMegas.length > 0;
+  const field = (label: string, value: string, set: (v: string) => void, max: number, placeholder?: string) => (
     <label style={{ display: "block" }}>
       <span className="label-sm">{label}</span>
-      <input autoFocus={focus} value={value} onChange={e => set(e.target.value)} maxLength={max} className="field" autoComplete="off" />
+      <input placeholder={placeholder} value={value} onChange={e => set(e.target.value)} maxLength={max} className="field" autoComplete="off" />
     </label>
   );
   const problem = (msg: string) => (
     <p role="alert" className="meta" style={{ background: "var(--pink)", color: "var(--ink)", border: "2px solid var(--ink)", padding: "8px 10px" }}>{msg}</p>
   );
-  const leaveRow = (onStay: () => void, onLeave: () => void) => (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-      <span className="label-sm">Leave this group?</span>
-      <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={onStay} className="btn-retro btn-ghost btn-small">Stay</button>
-        <button onClick={onLeave} className="btn-retro btn-hot btn-small">Leave</button>
-      </div>
-    </div>
-  );
-
   return (
     <div className="turf">
-      {/* ── MASTHEAD ── */}
+      {/* ── LOGO AND MASCOT ── */}
       <header className="masthead">
-        <div className="masthead-in">
-          <nav style={{ display: "flex", justifyContent: "space-between" }}>
-            <Link to="/spindle" className="btn-retro btn-paper btn-small">Spindle</Link>
-            <Link to="/settings" className="btn-retro btn-paper btn-small">Settings</Link>
-          </nav>
-          <Wordmark size="min(35.5vw, 164px)" />
-          <div className="masthead-foot">
-            <p className="display" style={{ fontSize: "min(24px, 6vw)", lineHeight: 1, whiteSpace: "nowrap" }}>
-              {today.toLocaleDateString("en-GB", { weekday: "long" })}<br />
-              {today.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}
-            </p>
-            <MascotSlot pose="idle" size={150} />
-          </div>
-        </div>
+        <MascotSlot pose="idle" size={190} />
+        <Wordmark size="min(35.5vw, 164px)" />
       </header>
 
       <main className="page" style={{ gap: 28 }}>
+        {/* ── YOUR GROUPS ── */}
+        {(slipsLoading ? hadGroups : hasGroups) && (
+          <section>
+            <h2 className="display" style={{ fontSize: 22, marginBottom: 12 }}>Your groups</h2>
+            {slipsLoading ? (
+              <div className="ticket ticket-slim">
+                <div className="ticket-part ticket-top"><div className="shimmer" style={{ height: 52 }} /></div>
+                <div className="ticket-part ticket-bottom"><div className="shimmer" style={{ height: 36 }} /></div>
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                {activeSlips.map((s, i) => {
+                  const left = s.nextRaceTime ? timeLeft(s.nextRaceTime, now) : null;
+                  const [to, action] = s.toPick > 0 ? ["gallop", "Pick horses"] : ["slip", s.allSettled ? "See result" : "Show slips"];
+                  return (
+                    <article key={s.scrumId} className={`ticket ticket-slim drop-in ${s.allSettled ? "ticket-pink" : ""}`} style={{ "--i": i } as React.CSSProperties}>
+                      <Link to={`/scrum/${s.scrumId}/lobby`} className="ticket-part ticket-top" style={{ display: "block" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 24 }}>
+                          <span className="meta">{s.trackName}</span>
+                          {s.allSettled ? <span className="tag tag-solid">Finished</span> : left && <Clock value={left} size={15} />}
+                        </div>
+                        <h3 className="display" style={{ fontSize: fitType(s.scrumName, 28, 300), lineHeight: 1, marginTop: 6 }}>{s.scrumName}</h3>
+                      </Link>
+                      <div className="ticket-part ticket-bottom group-foot">
+                        <div>
+                          <div aria-hidden="true" style={{ display: "flex", gap: 3, marginBottom: 5 }}>
+                            {Array.from({ length: s.total }, (_, r) => (
+                              <span key={r} style={{ width: 12, height: 12, border: "2px solid var(--ink)", background: r < s.settled ? "var(--ink)" : r < s.completed ? "var(--emerald)" : "transparent" }} />
+                            ))}
+                          </div>
+                          <span className="meta">{s.settled > 0 ? `${s.settled}/${s.total} RUN` : `${s.completed}/${s.total} PICKED`}</span>
+                        </div>
+                        <Link to={`/scrum/${s.scrumId}/${to}`} className={`btn-retro btn-small ${s.toPick > 0 ? "btn-hot" : "btn-paper"}`}>{action}</Link>
+                      </div>
+                    </article>
+                  );
+                })}
+
+                {activeMegas.map((mega, i) => (
+                  <article key={mega.id} className="ticket ticket-slim drop-in" style={{ "--i": i + activeSlips.length } as React.CSSProperties}>
+                    <Link to={`/mega/${mega.id}/hub`} className="ticket-part ticket-top" style={{ display: "block" }}>
+                      <span className="meta">MEGA GROUP</span>
+                      <h3 className="display" style={{ fontSize: fitType(mega.name, 28, 300), lineHeight: 1, marginTop: 6 }}>{mega.name}</h3>
+                    </Link>
+                    <div className="ticket-part ticket-bottom group-foot">
+                      <span className="meta">{mega.scrumIds.length} TRACKS</span>
+                      <Link to={`/mega/${mega.id}/hub`} className="btn-retro btn-small btn-paper">View hub</Link>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* ── TRACKS ── */}
         <section>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -583,8 +608,8 @@ const Index = () => {
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                   {selectedCards.map(c => <span key={c.id} className="tag tag-hot">{c.trackName}</span>)}
                 </div>
-                {field("Group name", groupName, setGroupName, 40, true)}
-                {field("Your name", createName, setCreateName, 30)}
+                {field("Group name", groupName, setGroupName, 40, suggestedName)}
+                {!handle && field("Your name", createName, setCreateName, 30)}
                 {crews.length > 0 && (
                   <div>
                     <button type="button" aria-expanded={showCrewPicker} onClick={() => setShowCrewPicker(s => !s)} className="label link">
@@ -609,7 +634,7 @@ const Index = () => {
                   </div>
                 )}
                 {createError && problem(createError)}
-                <button type="submit" disabled={creating || !groupName.trim() || !createName.trim()} className="btn-retro btn-hot">
+                <button type="submit" disabled={creating || !createName.trim()} className="btn-retro btn-hot">
                   {creating ? "Creating…" : isMegaMode ? "Create mega group" : "Create group"}
                 </button>
               </form>
@@ -618,7 +643,7 @@ const Index = () => {
                 <h2 className="display" style={{ fontSize: 22, lineHeight: 1 }}>Join a group</h2>
                 <CodeInput value={joinCode} onChange={setJoinCode} length={6} />
                 <p style={{ fontSize: 14, lineHeight: 1.4, marginTop: -6 }}>Four characters for a group, six for a mega group.</p>
-                {field("Your name", joinName, setJoinName, 30)}
+                {!handle && field("Your name", joinName, setJoinName, 30)}
                 {joinError && problem(joinError)}
                 <button type="submit" disabled={joining || joinCode.trim().length < 4} className="btn-retro btn-hot">
                   {joining ? "Joining…" : "Join group"}
@@ -628,74 +653,10 @@ const Index = () => {
           </motion.div>
         </section>
 
-        {/* ── ACTIVE GROUPS ── */}
-        <section>
-          <h2 className="display" style={{ fontSize: 22, marginBottom: 12 }}>Your groups</h2>
-          {slipsLoading ? (
-            <div className="ticket">
-              <div className="ticket-part ticket-top"><div className="shimmer" style={{ height: 66 }} /></div>
-              <div className="ticket-part ticket-bottom"><div className="shimmer" style={{ height: 24 }} /></div>
-            </div>
-          ) : activeSlips.length === 0 && activeMegas.length === 0 ? (
-            <Empty title="No groups yet">Pick a track above to start one, or enter a mate's join code.</Empty>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-              {activeMegas.map((mega, i) => (
-                <article key={mega.id} className="ticket drop-in" style={{ "--i": i } as React.CSSProperties}>
-                  <Link to={`/mega/${mega.id}/hub`} className="ticket-part ticket-top" style={{ display: "block" }}>
-                    <span className="tag tag-solid">Mega group · {mega.scrumIds.length} tracks</span>
-                    <h3 className="display" style={{ fontSize: fitType(mega.name, 34, 300), lineHeight: 1, marginTop: 10 }}>{mega.name}</h3>
-                  </Link>
-                  <div className="ticket-part ticket-bottom" style={{ padding: "12px 18px 16px" }}>
-                    {confirmLeaveMegaId === mega.id
-                      ? leaveRow(() => setConfirmLeaveMegaId(null), () => handleLeaveMega(mega.id))
-                      : (
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <button onClick={() => setConfirmLeaveMegaId(mega.id)} className="label link">Leave</button>
-                          <Link to={`/mega/${mega.id}/hub`} className="btn-retro btn-small btn-hot">View hub</Link>
-                        </div>
-                      )}
-                  </div>
-                </article>
-              ))}
+        {!slipsLoading && !hasGroups && (
+          <p style={{ textAlign: "center" }}>New here? <Link to="/how-to-play" className="link">How to play</Link></p>
+        )}
 
-              {activeSlips.map((s, i) => {
-                const left = s.nextRaceTime ? timeLeft(s.nextRaceTime, now) : null;
-                return (
-                  <article key={s.scrumId} className={`ticket drop-in ${s.allSettled ? "ticket-pink" : ""}`} style={{ "--i": i + activeMegas.length } as React.CSSProperties}>
-                    <Link to={s.allSettled ? `/scrum/${s.scrumId}/slip` : `/scrum/${s.scrumId}/lobby`} className="ticket-part ticket-top" style={{ display: "block" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                        <span className="meta">{s.trackName}</span>
-                        {s.allSettled ? <span className="tag tag-solid">Finished</span> : left && <Clock value={left} size={17} />}
-                      </div>
-                      <h3 className="display" style={{ fontSize: fitType(s.scrumName, 34, 300), lineHeight: 1, margin: "10px 0 14px" }}>{s.scrumName}</h3>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <div aria-hidden="true" style={{ display: "flex", gap: 4 }}>
-                          {Array.from({ length: s.total }, (_, r) => (
-                            <span key={r} style={{ width: 14, height: 14, border: "2.5px solid var(--ink)", background: r < s.settled ? "var(--ink)" : r < s.completed ? "var(--emerald)" : "transparent" }} />
-                          ))}
-                        </div>
-                        <span className="meta">{s.settled > 0 ? `${s.settled}/${s.total} RUN` : `${s.completed}/${s.total} PICKED`}</span>
-                      </div>
-                    </Link>
-                    <div className="ticket-part ticket-bottom" style={{ padding: "12px 18px 16px" }}>
-                      {confirmLeaveScrumId === s.scrumId
-                        ? leaveRow(() => setConfirmLeaveScrumId(null), () => handleLeave(s.scrumId))
-                        : s.allSettled ? (
-                          <Link to={`/scrum/${s.scrumId}/slip`} className="btn-retro btn-paper">See your result</Link>
-                        ) : (
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <button onClick={() => setConfirmLeaveScrumId(s.scrumId)} className="label link">Leave</button>
-                            <Link to={`/scrum/${s.scrumId}/slip`} className="btn-retro btn-small btn-hot">Show slips</Link>
-                          </div>
-                        )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
       </main>
     </div>
   );

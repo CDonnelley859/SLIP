@@ -84,7 +84,7 @@
 .btn-paper { background: var(--cream); color: var(--ink); border-width: 3px; font-size: 18px; }
 .btn-ghost { background: transparent; color: inherit; border: 3px solid currentColor; box-shadow: none; }
 .btn-ghost:active:not(:disabled) { box-shadow: none; }
-.btn-small { width: auto; padding: 8px 14px; font-size: 13px; border-width: 2.5px; box-shadow: 3px 3px 0 var(--ink); }
+.btn-small { width: auto; white-space: nowrap; padding: 8px 14px; font-size: 13px; border-width: 2.5px; box-shadow: 3px 3px 0 var(--ink); }
 .btn-small.btn-ghost { box-shadow: none; }
 @media (hover: hover) {
   .btn-retro:hover:not(:disabled):not(:active):not(.btn-ghost) { transform: translate(-1px, -2px); box-shadow: 6px 7px 0 var(--ink); }
@@ -151,11 +151,25 @@
 }
 
 /* ---- home masthead ------------------------------------------------------ */
-.masthead { background: var(--paper); color: var(--green-deep); border-bottom: 3px solid var(--ink); overflow: hidden; }
-.masthead-in { max-width: 480px; margin: 0 auto; padding: 14px 18px 16px; }
-.masthead .wordmark { display: flex; justify-content: space-between; margin: 30px 0 26px; padding-right: 0.07em; }
-.masthead-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.masthead-foot .mascot-slot { margin: -32px 0 -16px; }
+.masthead { background: var(--paper); border-bottom: 3px solid var(--ink); overflow: hidden; padding: calc(26px + env(safe-area-inset-top)) 18px 30px; }
+.masthead > * { max-width: 444px; margin-left: auto; margin-right: auto; }
+.masthead .wordmark { display: flex; justify-content: space-between; padding-right: 0.07em; }
+/* the mascot stands on the letters */
+.masthead .mascot-slot { position: relative; z-index: 1; margin-top: -26px; margin-bottom: -26px; }
+
+/* ---- main tabs ---------------------------------------------------------- */
+.above-tabs { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--green-deep); border-top: 3px solid var(--ink); padding-bottom: env(safe-area-inset-bottom); }
+.tabs-in { max-width: 480px; margin: 0 auto; padding: 0 6px; display: grid; grid-template-columns: repeat(4, 1fr); }
+.tab { position: relative; display: grid; place-items: center; height: 58px; color: var(--cream); font-size: clamp(11px, 3.5vw, 15px); }
+.tab[aria-current] { color: var(--ink); }
+.tab-mark { position: absolute; inset: 9px 3px; background: var(--pink); border: 2.5px solid var(--ink); }
+.tab-label { position: relative; }
+.tab:focus-visible { outline-offset: -4px; }
+
+/* ---- group tickets on home ---------------------------------------------- */
+.ticket-slim .ticket-top { padding: 16px 18px 14px; }
+.group-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px 16px; }
 
 /* ---- whose slip --------------------------------------------------------- */
 .whose-row { display: flex; align-items: center; gap: 18px; overflow-x: auto; scrollbar-width: none; transition: opacity 300ms; }
@@ -168,6 +182,8 @@
 
 /* ---- standings lanes ---------------------------------------------------- */
 .lane-row { overflow: hidden; }
+.lane-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; margin-top: 3px; }
+.lane-meta .link { margin: -8px 0; }
 .lane { height: 6px; margin-top: 8px; background: rgba(26, 20, 16, 0.3); }
 .lane-bar { height: 100%; background: var(--pink); transform-origin: 0 50%; }
 .lane-row[data-me="true"] .lane-bar { background: var(--ink); }

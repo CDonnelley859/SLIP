@@ -99,7 +99,7 @@ const Settings = () => {
   return (
     <div className="turf">
 
-      <PageHead title="Settings" back="Paddock" to="/" />
+      <PageHead title="Settings" />
 
       <main className="page" style={{ gap: 22 }}>
 
@@ -169,54 +169,6 @@ const Settings = () => {
               </button>
             )}
           </div>
-        </section>
-
-        {/* ── YOUR FORM ── */}
-        <section>
-          <h2 className="display" style={{ fontSize: 20, marginBottom: 10 }}>Stats</h2>
-          <button
-            onClick={() => navigate("/stats")}
-            className="pressable"
-            style={{
-              width: "100%", textAlign: "left", background: "var(--green-deep)",
-              border: "3px solid var(--ink)", boxShadow: "5px 5px 0 rgba(26,20,16,0.55)", padding: "16px",
-              cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between",
-            }}
-          >
-            <div>
-              <div className="display" style={{ fontSize: 20, color: "var(--cream)", lineHeight: 1, marginBottom: 4 }}>
-                YOUR FORM
-              </div>
-              <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>
-                Wins, points, and your best finish
-              </div>
-            </div>
-            <span className="display" style={{ fontSize: 20, color: "var(--cream)", opacity: 0.5 }}>→</span>
-          </button>
-        </section>
-
-        {/* ── HOW TO PLAY ── */}
-        <section>
-          <h2 className="display" style={{ fontSize: 20, marginBottom: 10 }}>Help</h2>
-          <button
-            onClick={() => navigate("/how-to-play")}
-            className="pressable"
-            style={{
-              width: "100%", textAlign: "left", background: "var(--green-deep)",
-              border: "3px solid var(--ink)", boxShadow: "5px 5px 0 rgba(26,20,16,0.55)", padding: "16px",
-              cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between",
-            }}
-          >
-            <div>
-              <div className="display" style={{ fontSize: 20, color: "var(--cream)", lineHeight: 1, marginBottom: 4 }}>
-                HOW TO PLAY
-              </div>
-              <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>
-                Groups, picking horses, scoring — the full rundown
-              </div>
-            </div>
-            <span className="display" style={{ fontSize: 20, color: "var(--cream)", opacity: 0.5 }}>→</span>
-          </button>
         </section>
 
         {/* ── SAVED CREWS ── */}
@@ -374,6 +326,30 @@ const Settings = () => {
               ))}
             </div>
           )}
+        </section>
+
+        {/* ── HOW TO PLAY ── */}
+        <section>
+          <h2 className="display" style={{ fontSize: 20, marginBottom: 10 }}>Help</h2>
+          <button
+            onClick={() => navigate("/how-to-play")}
+            className="pressable"
+            style={{
+              width: "100%", textAlign: "left", background: "var(--green-deep)",
+              border: "3px solid var(--ink)", boxShadow: "5px 5px 0 rgba(26,20,16,0.55)", padding: "16px",
+              cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between",
+            }}
+          >
+            <div>
+              <div className="display" style={{ fontSize: 20, color: "var(--cream)", lineHeight: 1, marginBottom: 4 }}>
+                HOW TO PLAY
+              </div>
+              <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>
+                Groups, picking horses, scoring — the full rundown
+              </div>
+            </div>
+            <span className="display" style={{ fontSize: 20, color: "var(--cream)", opacity: 0.5 }}>→</span>
+          </button>
         </section>
 
       </main>

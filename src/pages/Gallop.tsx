@@ -144,6 +144,9 @@ const Gallop = () => {
       }
 
       setPicks(map);
+      // Open on the first race that still needs a pick
+      const firstToPick = loadedRaces.findIndex(r => new Date(r.offTime).getTime() > nowTs && !map[r.id]);
+      if (firstToPick !== -1) setCurrentIdx(firstToPick);
       } catch (err: any) {
         setLoadError(err?.message ?? "Something went wrong loading the card.");
       }
@@ -153,7 +156,11 @@ const Gallop = () => {
   const slideDir = useRef<"forward" | "back">("forward");
   // A new race starts at its header, even if the last pick was far down the list
   useEffect(() => { window.scrollTo(0, 0); }, [currentIdx]);
+  // A first pick moves on by itself once the stamp has landed. Moving by hand cancels it.
+  const advance = useRef<number | null>(null);
+  useEffect(() => () => { window.clearTimeout(advance.current ?? undefined); advance.current = null; }, [currentIdx]);
   function goNext() { slideDir.current = "forward"; setCurrentIdx(i => Math.min(races.length - 1, i + 1)); }
+  function goTo(i: number) { slideDir.current = i > currentIdx ? "forward" : "back"; setCurrentIdx(i); }
   function goPrev() { slideDir.current = "back";    setCurrentIdx(i => Math.max(0, i - 1)); }
 
   const touchStartX = useRef<number | null>(null);
@@ -208,6 +215,13 @@ const Gallop = () => {
   async function handlePick(raceId: string, horseId: string, horseName: string, raceNumber: number) {
     if (navigator.vibrate) navigator.vibrate(40);
     const previous = picks[raceId];
+    if (!previous || advance.current !== null) {
+      window.clearTimeout(advance.current ?? undefined);
+      const needsPick = (r: Race) => r.id !== raceId && !raceIsLocked(r) && !picks[r.id];
+      const later = races.findIndex((r, i) => i > currentIdx && needsPick(r));
+      const next = later !== -1 ? later : races.findIndex(needsPick);
+      advance.current = next === -1 ? null : window.setTimeout(() => goTo(next), 800);
+    }
     setPicks(p => ({ ...p, [raceId]: horseId }));
     try {
       await setDoc(doc(db, "picks", `${id}_${userId}_${raceId}`), {
@@ -221,7 +235,7 @@ const Gallop = () => {
         if (previous) next[raceId] = previous; else delete next[raceId];
         return next;
       });
-      toast.error("Couldn't save that pick — try again");
+      toast.error(`Couldn't save your pick for race ${raceNumber}. Try again.`);
     }
   }
 
@@ -273,7 +287,6 @@ const Gallop = () => {
     ? new Date(currentRace.offTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : "—";
   const left = currentRace.offTime ? timeLeft(currentRace.offTime, now) : null;
-  const goTo = (i: number) => { slideDir.current = i > currentIdx ? "forward" : "back"; setCurrentIdx(i); };
 
   return (
     <div className="turf" style={{ display: "flex", flexDirection: "column", touchAction: "pan-y", overflowX: "clip" }}>
@@ -385,7 +398,7 @@ const Gallop = () => {
       <div style={{ position: "sticky", bottom: 0, zIndex: 40, background: "var(--green-deep)", borderTop: "3px solid var(--ink)" }}>
         <div style={{ maxWidth: 480, margin: "0 auto", padding: "12px 20px calc(14px + env(safe-area-inset-bottom))", display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 74 }}>
           <button onClick={goPrev} disabled={currentIdx === 0} className="label link link-back" style={{ visibility: currentIdx === 0 ? "hidden" : undefined }}>← Prev</button>
-          {isLastRace ? (
+          {isLastRace || allPicked ? (
             <button onClick={handleSubmit} disabled={submitting} className={`btn-retro btn-hot ${allPicked ? "nudge" : ""}`} style={{ width: "auto", padding: "11px 20px" }}>
               {submitting ? "Printing…" : "Print slip"}
             </button>
