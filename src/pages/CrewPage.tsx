@@ -8,7 +8,6 @@ import { type Crew } from "@/lib/crews";
 import { Empty } from "@/components/race/Bits";
 import { PageHead } from "@/components/race/PageHead";
 import { StatBoard, StatSkeleton } from "@/components/race/StatBoard";
-import { Silk } from "@/components/race/Silk";
 
 const CrewPage = () => {
   const { crewId } = useParams();
@@ -54,7 +53,7 @@ const CrewPage = () => {
                 <h1 className="display" style={{ fontSize: 36, lineHeight: 1, marginBottom: 14 }}>{crew.name}</h1>
                 <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexWrap: "wrap", gap: "10px 16px" }}>
                   {crew.members.map(m => (
-                    <li key={m.userId} style={{ display: "flex", alignItems: "center", gap: 6 }}><Silk seed={m.userId} size={28} />{m.handle}</li>
+                    <li key={m.userId}>{m.handle}</li>
                   ))}
                 </ul>
               </div>
