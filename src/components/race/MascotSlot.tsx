@@ -1,13 +1,9 @@
 import type { CSSProperties, ReactNode } from "react";
+import Mascot from "@/components/mascot/Mascot";
 
 export type MascotPose = "idle" | "gallop" | "win" | "sleep" | "lost" | "laugh";
 
-/**
- * Every place the mascot appears. It is a plain sized box and takes no space
- * until it is filled, so to add the mascot everywhere, render it here once:
- *
- *   {children ?? <Mascot pose={pose} />}
- */
+/** Every place the mascot appears, as a plain sized box. Pass children to put something else there. */
 export const MascotSlot = ({ pose, size, style, children }: {
   pose: MascotPose;
   size: number;
@@ -20,6 +16,6 @@ export const MascotSlot = ({ pose, size, style, children }: {
     aria-hidden="true"
     style={{ width: pose === "gallop" ? Math.round(size * 4 / 3) : size, height: size, flexShrink: 0, ...style }}
   >
-    {children}
+    {children ?? <Mascot pose={pose} decorative />}
   </div>
 );
