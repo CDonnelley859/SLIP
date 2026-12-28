@@ -8,7 +8,9 @@ import {
   doc, getDoc, getDocs, collection, query, where, setDoc, writeBatch,
 } from "firebase/firestore";
 import { toast } from "sonner";
-import { Clock, Empty, Loading, Stamp, timeLeft } from "@/components/race/Bits";
+import { Clock, Empty, Stamp, timeLeft } from "@/components/race/Bits";
+import { recall } from "@/hooks/useKept";
+import { transition } from "@/lib/transition";
 import { PageHead } from "@/components/race/PageHead";
 import { motion } from "framer-motion";
 
@@ -153,15 +155,15 @@ const Gallop = () => {
     })();
   }, [id]);
 
-  const slideDir = useRef<"forward" | "back">("forward");
-  // A new race starts at its header, even if the last pick was far down the list
-  useEffect(() => { window.scrollTo(0, 0); }, [currentIdx]);
   // A first pick moves on by itself once the stamp has landed. Moving by hand cancels it.
   const advance = useRef<number | null>(null);
   useEffect(() => () => { window.clearTimeout(advance.current ?? undefined); advance.current = null; }, [currentIdx]);
-  function goNext() { slideDir.current = "forward"; setCurrentIdx(i => Math.min(races.length - 1, i + 1)); }
-  function goTo(i: number) { slideDir.current = i > currentIdx ? "forward" : "back"; setCurrentIdx(i); }
-  function goPrev() { slideDir.current = "back";    setCurrentIdx(i => Math.max(0, i - 1)); }
+  function goTo(i: number) {
+    if (i === currentIdx || i < 0 || i >= races.length) return;
+    transition(i > currentIdx ? "next" : "prev", () => setCurrentIdx(i));
+  }
+  const goNext = () => goTo(currentIdx + 1);
+  const goPrev = () => goTo(currentIdx - 1);
 
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
@@ -192,8 +194,7 @@ const Gallop = () => {
     touchStartX.current = null;
     touchStartY.current = null;
     if (Math.abs(dx) < 50) return;
-    if (dx < 0) { slideDir.current = "forward"; setCurrentIdx(i => Math.min(races.length - 1, i + 1)); }
-    else { slideDir.current = "back"; setCurrentIdx(i => Math.max(0, i - 1)); }
+    if (dx < 0) goNext(); else goPrev();
   }
 
   const currentRace = races[currentIdx];
@@ -207,9 +208,9 @@ const Gallop = () => {
   function jumpToNextOpen() {
     // Find the next open race after currentIdx, wrapping to any open race if none after
     const after = races.findIndex((r, i) => i > currentIdx && !raceIsLocked(r));
-    if (after !== -1) { setCurrentIdx(after); return; }
+    if (after !== -1) { goTo(after); return; }
     const any = races.findIndex(r => !raceIsLocked(r));
-    if (any !== -1) setCurrentIdx(any);
+    if (any !== -1) goTo(any);
   }
 
   async function handlePick(raceId: string, horseId: string, horseName: string, raceNumber: number) {
@@ -243,7 +244,7 @@ const Gallop = () => {
     if (!allPicked && pickableRaces.length > 0) {
       const firstMissing = races.findIndex(r => !raceIsLocked(r) && !picks[r.id]);
       toast.error(`Pick a horse in race ${races[firstMissing]?.raceNumber ?? ""} first`);
-      if (firstMissing !== -1) { slideDir.current = "forward"; setCurrentIdx(firstMissing); }
+      if (firstMissing !== -1) goTo(firstMissing);
       return;
     }
     setSubmitting(true);
@@ -281,7 +282,16 @@ const Gallop = () => {
       <Empty title="Couldn't load the card">{loadError}</Empty>
       <button className="btn-retro btn-paper" style={{ width: "auto" }} onClick={() => navigate(-1)}>Go back</button>
     </div>
-  ) : <Loading label="Loading the card" />;
+  ) : (
+    <div className="turf">
+      <PageHead title={card?.trackName ?? recall(id).track ?? ""} back="Pen" to={`/scrum/${id}/lobby`} />
+      <main className="page" role="status" aria-label="Loading the card" style={{ gap: 16 }}>
+        <div className="shimmer" style={{ height: 46 }} />
+        <div className="shimmer" style={{ height: 58, width: "75%" }} />
+        <div style={{ display: "grid", gap: 10 }}>{Array.from({ length: 7 }, (_, i) => <div key={i} className="shimmer" style={{ height: 76 }} />)}</div>
+      </main>
+    </div>
+  );
 
   const offTime = currentRace.offTime
     ? new Date(currentRace.offTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -326,7 +336,7 @@ const Gallop = () => {
           })}
         </div>
 
-        <div key={currentIdx} className={slideDir.current === "forward" ? "animate-slide-forward" : "animate-slide-back"} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div key={currentIdx} className="race" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {/* ── RACE CARD HEADER ── */}
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <div className="display" style={{ fontSize: 68, lineHeight: 0.85, textShadow: "4px 4px 0 var(--ink)" }}>R{currentRace.raceNumber}</div>
@@ -349,13 +359,13 @@ const Gallop = () => {
           {/* ── RUNNERS ── */}
           {currentRace.horses.length === 0 && !isLocked && Array.from({ length: 6 }, (_, i) => <div key={i} className="shimmer" style={{ height: 76 }} />)}
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {currentRace.horses.map((h, i) => {
+            {currentRace.horses.map((h) => {
               const selected = currentPick === h.id;
               const details = showDetails ? [
                 h.jockey && `J ${h.jockey}`, h.trainer && `T ${h.trainer}`, h.lbs && `WT ${formatWeight(h.lbs)}`,
               ].filter(Boolean) : [];
               return (
-                <div key={h.id} className="drop-in" style={{ "--i": i } as React.CSSProperties}>
+                <div key={h.id}>
                   <motion.button
                     type="button"
                     disabled={isLocked}
@@ -395,7 +405,7 @@ const Gallop = () => {
       </main>
 
       {/* ── FOOTER ── */}
-      <div style={{ position: "sticky", bottom: 0, zIndex: 40, background: "var(--green-deep)", borderTop: "3px solid var(--ink)" }}>
+      <div className="foot" style={{ position: "sticky", bottom: 0, zIndex: 40, background: "var(--green-deep)", borderTop: "3px solid var(--ink)" }}>
         <div style={{ maxWidth: 480, margin: "0 auto", padding: "12px 20px calc(14px + env(safe-area-inset-bottom))", display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 74 }}>
           <button onClick={goPrev} disabled={currentIdx === 0} className="label link link-back" style={{ visibility: currentIdx === 0 ? "hidden" : undefined }}>← Prev</button>
           {isLastRace || allPicked ? (

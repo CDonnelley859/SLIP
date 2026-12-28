@@ -51,8 +51,9 @@ export const timeLeft = (iso: string, now: number): string | null => {
 };
 
 /** Score that rolls up to its value. */
-export const CountUp = ({ value, delay = 0 }: { value: number; delay?: number }) => {
-  const still = useReducedMotion();
+export const CountUp = ({ value, delay = 0, still: held }: { value: number; delay?: number; still?: boolean }) => {
+  const calm = useReducedMotion();
+  const still = held || calm;
   const [shown, setShown] = useState(still ? value : 0);
   useEffect(() => {
     if (still) { setShown(value); return; }
@@ -87,5 +88,19 @@ export const Empty = ({ title, children }: { title: string; children?: ReactNode
   <div className="board drop-in" style={{ padding: "26px 20px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center" }}>
     <p className="display" style={{ fontSize: 20, lineHeight: 1.05 }}>{title}</p>
     {children && <div style={{ fontSize: 15, lineHeight: 1.45, maxWidth: "30ch", opacity: 0.9 }}>{children}</div>}
+  </div>
+);
+
+/** A ticket that is still loading. Anything we already know is printed on it. */
+export const TicketSkeleton = ({ id, title, meta, rows = 2, max = 40 }: { id?: string; title?: string; meta?: string; rows?: number; max?: number }) => (
+  <div className="ticket" data-ticket={id} role="status" aria-label="Loading">
+    <div className="ticket-part ticket-top">
+      {title ? <h1 className="display" style={{ fontSize: fitType(title, max, 310), lineHeight: 0.95, textWrap: "balance" }}>{title}</h1> : <div className="shimmer" style={{ height: 38, width: "70%" }} />}
+      {meta ? <p className="meta" style={{ marginTop: 10 }}>{meta}</p> : <div className="shimmer" style={{ height: 14, width: "50%", marginTop: 12 }} />}
+      <div className="shimmer" style={{ height: 150, margin: "22px 0 6px" }} />
+    </div>
+    <div className="ticket-part ticket-bottom" style={{ display: "grid", gap: 14, padding: "18px 18px 24px" }}>
+      {Array.from({ length: rows }, (_, i) => <div key={i} className="shimmer" style={{ height: 40 }} />)}
+    </div>
   </div>
 );

@@ -6,7 +6,8 @@ import {
   doc, getDoc, getDocs, collection, query, where, deleteDoc, onSnapshot, updateDoc,
 } from "firebase/firestore";
 import { toast } from "sonner";
-import { Clock, Empty, Loading, Stamp, fitType } from "@/components/race/Bits";
+import { Clock, Empty, TicketSkeleton, Stamp, fitType } from "@/components/race/Bits";
+import { recall, remember, useKept } from "@/hooks/useKept";
 import { PageHead } from "@/components/race/PageHead";
 import { Standings } from "@/components/race/Standings";
 import { saveCrew } from "@/lib/crews";
@@ -18,13 +19,13 @@ const Lobby = () => {
   const { id } = useParams();
   const { userId } = useAuth();
   const navigate = useNavigate();
-  const [scrum, setScrum] = useState<any>(null);
-  const [card, setCard] = useState<any>(null);
-  const [members, setMembers] = useState<{ handle: string; userId: string; submitted: boolean }[]>([]);
+  const [scrum, setScrum] = useKept<any>(`pen:${id}:scrum`, null);
+  const [card, setCard] = useKept<any>(`pen:${id}:card`, null);
+  const [members, setMembers] = useKept<{ handle: string; userId: string; submitted: boolean }[]>(`pen:${id}:members`, []);
   const [leaving, setLeaving] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [countdown, setCountdown] = useState<string | null>(null);
-  const [pickRows, setPickRows] = useState<{ userId: string; points: number }[]>([]);
+  const [pickRows, setPickRows] = useKept<{ userId: string; points: number }[] | null>(`pen:${id}:picks`, null);
   const [togglingDetails, setTogglingDetails] = useState(false);
   const [showHostSettings, setShowHostSettings] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -66,14 +67,13 @@ const Lobby = () => {
           return;
         }
         const scrumData = scrumDoc.data();
+        const [cardDoc, membersSnap] = await Promise.all([
+          getDoc(doc(db, "cards", scrumData.cardId)),
+          getDocs(query(collection(db, "scrumMembers"), where("scrumId", "==", id))),
+        ]);
         setScrum(scrumData);
-
-        const cardDoc = await getDoc(doc(db, "cards", scrumData.cardId));
         setCard(cardDoc.data());
-
-        const membersSnap = await getDocs(
-          query(collection(db, "scrumMembers"), where("scrumId", "==", id))
-        );
+        remember(id, { name: scrumData.name, track: cardDoc.data()?.trackName });
         const memberList = membersSnap.docs.map(d => ({
           handle: d.data().handle ?? "Anonymous",
           userId: d.data().userId,
@@ -111,7 +111,7 @@ const Lobby = () => {
   const leaderboard = useMemo<LeaderRow[]>(() => {
     const stats: Record<string, LeaderRow> = {};
     members.forEach(m => { stats[m.userId] = { userId: m.userId, handle: m.handle, points: 0, wins: 0, places: 0, shows: 0 }; });
-    pickRows.forEach(p => {
+    pickRows?.forEach(p => {
       const row = stats[p.userId];
       if (!row) return; // player has left the group
       row.points += p.points;
@@ -192,8 +192,13 @@ const Lobby = () => {
     }
   }
 
-  if (!scrum && !loadError) return <Loading label="Opening the Pen" />;
-  if (!scrum) return (
+  if ((!scrum || !pickRows) && !loadError) return (
+    <div className="turf">
+      <PageHead title="The Pen" back="Paddock" to="/" />
+      <main className="page"><TicketSkeleton id={id} title={recall(id).name} meta={recall(id).track} rows={1} /></main>
+    </div>
+  );
+  if (!scrum || !pickRows) return (
     <div className="turf page-centre">
       <Empty title="Couldn't open the Pen">{loadError}</Empty>
       <button onClick={() => navigate("/")} className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</button>
@@ -216,7 +221,7 @@ const Lobby = () => {
         )}
 
         {/* ── THE CARD ── */}
-        <div className="ticket drop-in">
+        <div className="ticket" data-ticket={id}>
           <div className="ticket-part ticket-top">
             <h1 className="display" style={{ fontSize: fitType(scrum.name, 40, 310), lineHeight: 0.95, textWrap: "balance" }}>{scrum.name}</h1>
             <p className="meta" style={{ marginTop: 10 }}>
@@ -259,7 +264,7 @@ const Lobby = () => {
         </div>
 
         {/* ── STANDINGS ── */}
-        <section>
+        <section className="fade-in">
           <h2 className="display" style={{ fontSize: 22, marginBottom: 12 }}>Standings</h2>
           {leaderboard.length === 0 ? <Empty title="No players yet">Share the join code to fill the stalls.</Empty> : (
             <Standings rows={leaderboard.map(row => ({

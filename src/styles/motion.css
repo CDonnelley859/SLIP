@@ -1,0 +1,81 @@
+/* ==========================================================================
+   Moves between screens. lib/transition.ts sets data-move on <html>, and the
+   header, tab bar and footer are named so that they hold still meanwhile.
+   ========================================================================== */
+:root { --glide: cubic-bezier(0.3, 0.75, 0.1, 1); }
+.page-head { view-transition-name: head; }
+.tabs { view-transition-name: tabs; }
+.foot { view-transition-name: foot; }
+
+::view-transition { background: var(--green); pointer-events: none; }
+::view-transition-group(*) { animation-duration: 340ms; animation-timing-function: var(--glide); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: 340ms; animation-timing-function: var(--glide); }
+::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
+::view-transition-old(head), ::view-transition-new(head) { animation-duration: 200ms; }
+
+/* a page deeper in, or a tab to the right */
+[data-move="forward"]::view-transition-old(root) { animation-name: under-left; }
+[data-move="forward"]::view-transition-new(root) { animation-name: from-right; }
+[data-move="forward"]::view-transition-new(head):only-child { animation-name: from-right; animation-duration: 340ms; }
+[data-move="forward"]::view-transition-old(head):only-child { animation-name: under-left; animation-duration: 340ms; }
+/* and back out: the old page slides off the one underneath */
+[data-move="back"]::view-transition-old(root) { animation-name: to-right; z-index: 1; }
+[data-move="back"]::view-transition-new(root) { animation-name: out-from-left; }
+[data-move="back"]::view-transition-old(head):only-child { animation-name: to-right; animation-duration: 340ms; }
+[data-move="back"]::view-transition-new(head):only-child { animation-name: out-from-left; animation-duration: 340ms; }
+@keyframes from-right { from { transform: translateX(100vw); } }
+@keyframes to-right { to { transform: translateX(100vw); } }
+@keyframes under-left { to { transform: translateX(-28vw); opacity: 0.35; } }
+@keyframes out-from-left { from { transform: translateX(-28vw); opacity: 0.35; } }
+
+/* a ticket that is on both screens travels, and the rest changes around it */
+[data-move="open"]::view-transition-old(root) { animation: clear 140ms ease-out both; }
+[data-move="open"]::view-transition-new(root) { animation: arrive 300ms 60ms var(--glide) both; }
+::view-transition-group(ticket) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.35, 1.25, 0.45, 1); }
+::view-transition-old(ticket) { animation-duration: 160ms; }
+::view-transition-new(ticket) { animation-duration: 220ms; }
+@keyframes clear { to { opacity: 0; } }
+@keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
+
+/* one race to the next: only the runners move */
+[data-move="next"] .race, [data-move="prev"] .race { view-transition-name: race; }
+[data-move="next"]::view-transition-old(race) { animation-name: to-left; }
+[data-move="next"]::view-transition-new(race) { animation-name: from-right; }
+[data-move="prev"]::view-transition-old(race) { animation-name: to-right; }
+[data-move="prev"]::view-transition-new(race) { animation-name: from-left; }
+::view-transition-old(race), ::view-transition-new(race) { mix-blend-mode: normal; }
+@keyframes to-left { to { transform: translateX(-100vw); } }
+@keyframes from-left { from { transform: translateX(-100vw); } }
+
+/* the picks sink away, and the footer turns into the printer */
+[data-move="print"]::view-transition-old(root) { animation: sink 260ms ease-in both; z-index: 1; }
+[data-move="print"]::view-transition-new(root) { animation: none; }
+@keyframes sink { to { opacity: 0; transform: translateY(46px); } }
+
+/* bars that are only on one of the two screens */
+::view-transition-old(tabs):only-child, ::view-transition-old(foot):only-child { animation-name: bar-down; }
+::view-transition-new(tabs):only-child, ::view-transition-new(foot):only-child { animation-name: bar-up; }
+/* the marker inside the tab bar moves by itself, so show the live bar */
+::view-transition-old(tabs):not(:only-child) { display: none; }
+::view-transition-new(tabs):not(:only-child) { animation: none; }
+@keyframes bar-down { to { transform: translateY(110%); } }
+@keyframes bar-up { from { transform: translateY(110%); } }
+
+.drop-in.landed, .wordmark.landed span { animation: none; }
+.fade-in { animation: clear 220ms ease-out reverse both; }
+
+/* ---- printer ------------------------------------------------------------- */
+.printer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--green-deep); border-top: 3px solid var(--ink); }
+.printer-slot { height: 9px; background: var(--ink); box-shadow: inset 0 -2px 0 rgba(245, 232, 223, 0.18); }
+.printer-in { min-height: 68px; display: grid; place-items: center; padding-bottom: env(safe-area-inset-bottom); font-size: 18px; }
+.printer[data-feeding="true"] .printer-in > span { animation: hum 130ms steps(2) infinite; }
+@keyframes hum { 50% { transform: translateY(1.5px); } }
+
+/* ---- the pile of slips --------------------------------------------------- */
+.pile { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 18px 0 34px; }
+.pile::-webkit-scrollbar { display: none; }
+.pile-slide { position: relative; flex: 0 0 100%; display: flex; justify-content: center; align-items: flex-start; padding: 0 18px; scroll-snap-align: center; scroll-snap-stop: always; }
+.pile-slip { width: 100%; max-width: 444px; will-change: transform; }
+.pile-nav { display: flex; justify-content: center; align-items: center; gap: 18px; }
+.pile-nav button { min-width: 48px; min-height: 44px; background: none; border: 0; color: inherit; font-size: 22px; cursor: pointer; }
+.pile-nav button:disabled { opacity: 0.3; }

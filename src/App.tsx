@@ -1,11 +1,12 @@
-import { Component, ReactNode } from "react";
+import { Component, ReactNode, useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
-import { AnimatePresence, MotionConfig, motion, type Variants } from "framer-motion";
+import { MotionConfig } from "framer-motion";
+import { moveBetween, sharedTicket, transition } from "@/lib/transition";
 import { Loading } from "@/components/race/Bits";
 import { TabBar, hasTabs } from "@/components/race/TabBar";
 import Index from "./pages/Index";
@@ -62,31 +63,44 @@ class ErrorBoundary extends Component<
   }
 }
 
-const pageVariants: Variants = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.2, ease: [0.25, 0, 0.25, 1] } },
-  exit:    { opacity: 0,        transition: { duration: 0.12, ease: [0.25, 0, 0.25, 1] } },
-};
-
 const AppRoutes = () => {
   const { loading } = useAuth();
   const location = useLocation();
+  // The page on screen. It follows the address through a transition.
+  const [shown, setShown] = useState(location);
+  const scrolls = useRef(new Map<string, number>());
+  const swiped = useRef(false);
+  const latest = useRef(location);
+  latest.current = location;
+
+  // iOS already animates its own swipe back
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => { swiped.current = !!(e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition; };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    if (location === shown) return;
+    const from = shown.pathname, to = location.pathname;
+    if (from === to) { setShown(location); return; }
+    const move = location.state?.printOnLoad ? "print" : moveBetween(from, to);
+    scrolls.current.set(from, window.scrollY);
+    transition(move, () => setShown(latest.current), {
+      ticket: sharedTicket(from, to, location.state?.newScrumId),
+      plain: swiped.current,
+      // Going back returns to where you were on the page
+      scrollTo: move === "back" ? scrolls.current.get(to) ?? 0 : 0,
+    });
+    swiped.current = false;
+  }, [location]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <Loading />;
 
   return (
     <>
-    <AnimatePresence mode="wait" onExitComplete={() => window.scrollTo(0, 0)}>
-      <motion.div
-        key={location.pathname}
-        variants={pageVariants}
-        initial="initial"
-        animate="animate"
-        exit="exit"
-        className={hasTabs(location.pathname) ? "above-tabs" : undefined}
-        style={{ minHeight: "100vh" }}
-      >
-        <Routes location={location}>
+      <div key={shown.pathname} className={hasTabs(shown.pathname) ? "above-tabs" : undefined} style={{ minHeight: "100vh" }}>
+        <Routes location={shown}>
           <Route path="/" element={<Index />} />
           <Route path="/scrum/new" element={<NewScrum />} />
           <Route path="/scrum/join" element={<JoinScrum />} />
@@ -105,9 +119,8 @@ const AppRoutes = () => {
           <Route path="/profile/:friendUserId" element={<FriendProfile />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </motion.div>
-    </AnimatePresence>
-    <TabBar />
+      </div>
+      <TabBar path={shown.pathname} />
     </>
   );
 };

@@ -6,6 +6,7 @@ import { db } from "@/lib/firebase";
 import { collection, getDocs, query, where, writeBatch } from "firebase/firestore";
 import { getCrewsForUser, deleteCrew, type Crew } from "@/lib/crews";
 import { getFriends, removeFriend, type Friend } from "@/lib/friends";
+import { useKept } from "@/hooks/useKept";
 import { PageHead } from "@/components/race/PageHead";
 
 const Settings = () => {
@@ -16,13 +17,13 @@ const Settings = () => {
   const [nameInput, setNameInput] = useState(handle);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const [crews, setCrews] = useState<Crew[]>([]);
-  const [loadingCrews, setLoadingCrews] = useState(true);
+  const [crews, setCrews] = useKept<Crew[]>("crews", []);
+  const [loadingCrews, setLoadingCrews] = useKept("crews:loading", true);
   const [confirmDeleteCrewId, setConfirmDeleteCrewId] = useState<string | null>(null);
   const [deletingCrew, setDeletingCrew] = useState(false);
 
-  const [friends, setFriends] = useState<Friend[]>([]);
-  const [loadingFriends, setLoadingFriends] = useState(true);
+  const [friends, setFriends] = useKept<Friend[]>("friends", []);
+  const [loadingFriends, setLoadingFriends] = useKept("friends:loading", true);
   const [confirmRemoveFriendId, setConfirmRemoveFriendId] = useState<string | null>(null);
   const [removingFriend, setRemovingFriend] = useState(false);
 
