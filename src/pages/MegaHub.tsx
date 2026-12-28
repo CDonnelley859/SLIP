@@ -6,6 +6,10 @@ import {
   doc, getDoc, getDocs, collection, query, where, onSnapshot, deleteDoc, writeBatch, updateDoc,
 } from "firebase/firestore";
 import { toast } from "sonner";
+import { motion } from "framer-motion";
+import { Clock, Empty, Loading, fitType, timeLeft } from "@/components/race/Bits";
+import { PageHead } from "@/components/race/PageHead";
+import { Standings } from "@/components/race/Standings";
 import {
   getMegaSlip, addTrackToMega, removeTrackFromMega, type MegaSlip,
 } from "@/lib/megaSlip";
@@ -306,187 +310,82 @@ const MegaHub = () => {
     return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   }
 
-  function nextRaceCountdown(postTime: string): string {
-    const diff = new Date(postTime).getTime() - now;
-    if (diff <= 0) return "UNDERWAY";
-    const h = Math.floor(diff / 3600000);
-    const m = Math.floor((diff % 3600000) / 60000);
-    const s = Math.floor((diff % 60000) / 1000);
-    return h > 0
-      ? `${h}H ${String(m).padStart(2, "0")}M`
-      : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  }
-
-  // ── Loading / error states ───────────────────────────────────────────────────
-  if (loading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--green)" }}>
-      <p className="label" style={{ color: "var(--cream)", opacity: 0.8 }}>Loading…</p>
-    </div>
-  );
+  if (loading) return <Loading label="Opening the hub" />;
 
   if (error) return (
-    <div className="min-h-screen flex flex-col items-center justify-center" style={{ background: "var(--green)", padding: 24 }}>
-      <p className="label" style={{ color: "var(--cream)", marginBottom: 16 }}>{error}</p>
-      <Link to="/" className="label" style={{ color: "var(--cream)", textDecoration: "underline" }}>← HOME</Link>
+    <div className="turf page-centre">
+      <Empty title="Couldn't open the hub" pose="lost">{error}</Empty>
+      <Link to="/" className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</Link>
     </div>
   );
 
-  // ── Render ───────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen halftone-bg pb-20" style={{ background: "var(--green)" }}>
+    <div className="turf">
+      <PageHead title="Mega Slip" back="Paddock" to="/" />
 
-      {/* HEADER */}
-      <header style={{ background: "var(--green)", borderBottom: "3px solid rgba(245,232,223,0.3)", padding: "16px 18px 14px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-          <Link to="/" className="label" style={{ color: "var(--cream)", textDecoration: "none" }}>← HOME</Link>
-          <span className="display" style={{ fontSize: 22, color: "var(--cream)" }}>MEGA SLIP</span>
-          <div style={{ width: 60 }} />
-        </div>
-        <div style={{ textAlign: "center" }}>
-          <div className="display" style={{ fontSize: 32, color: "var(--cream)", lineHeight: 1 }}>{mega?.name}</div>
-        </div>
-      </header>
-
-      <main style={{ padding: "18px 18px 0" }}>
-
-        {/* JOIN CODE — compact */}
-        <div style={{ border: "3px solid rgba(245,232,223,0.3)", padding: "10px 14px", display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", marginBottom: 14 }}>
-          <span className="mono" style={{ fontSize: 9, opacity: 0.8, color: "var(--cream)", letterSpacing: "0.14em" }}>JOIN CODE</span>
-          <span className="display" style={{ fontSize: 22, letterSpacing: "0.16em", color: "var(--cream)", textAlign: "center" }}>{mega?.joinCode}</span>
-          <div style={{ display: "flex", gap: 14, justifyContent: "flex-end" }}>
-            <button onClick={handleCopyCode} className="label-sm" style={{ background: "transparent", border: 0, color: "var(--cream)", cursor: "pointer", textDecoration: "underline", opacity: 0.7 }}>
-              COPY
-            </button>
-            <button onClick={handleShare} className="label-sm" style={{ background: "transparent", border: 0, color: "var(--cream)", cursor: "pointer", textDecoration: "underline", opacity: 0.7 }}>
-              SHARE
-            </button>
+      <main className="page">
+        <div className="ticket ticket-pink drop-in">
+          <div className="ticket-part ticket-top">
+            <h1 className="display" style={{ fontSize: fitType(mega?.name ?? "", 42, 310), lineHeight: 0.95, textWrap: "balance" }}>{mega?.name}</h1>
+            <p className="meta" style={{ marginTop: 10 }}>{tracks.length} TRACKS · {members.length} PLAYERS</p>
+          </div>
+          <div className="ticket-part ticket-bottom" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "14px 18px 18px" }}>
+            <div>
+              <div className="meta">JOIN CODE</div>
+              <div className="display" style={{ fontSize: 26, letterSpacing: "0.1em", lineHeight: 1.1 }}>{mega?.joinCode}</div>
+            </div>
+            <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+              <button onClick={handleCopyCode} className="label link">Copy</button>
+              <button onClick={handleShare} className="btn-retro btn-paper btn-small">Share</button>
+            </div>
           </div>
         </div>
 
         {/* TRACKS */}
-        <span className="label" style={{ color: "var(--cream)", display: "block", marginBottom: 10 }}>TRACKS</span>
-
-        {/* Track list */}
-        {tracks.length === 0 ? (
-          <div style={{ border: "3px solid var(--cream)", padding: 24, textAlign: "center" }}>
-            <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>No tracks yet.</p>
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-            {tracks.map((t, i) => {
-              const isLast = i === tracks.length - 1;
-              const countdown = nextRaceCountdown(t.postTime);
-              const picked = myPickCounts[t.scrumId] ?? 0;
-              const total = t.raceCount;
-              const allPicked = total > 0 && picked >= total;
-              return (
-                <div
-                  key={t.scrumId}
-                  style={{
-                    border: "3px solid var(--cream)",
-                    borderBottom: isLast ? "3px solid var(--cream)" : "1.5px solid rgba(245,232,223,0.4)",
-                    color: "var(--cream)",
-                  }}
-                >
-                  <div style={{ padding: "14px 16px 10px" }}>
-                    <div className="display" style={{ fontSize: 20, lineHeight: 1, marginBottom: 6 }}>{t.trackName}</div>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                      <div className="mono" style={{ fontSize: 10, opacity: 0.8 }}>
-                        {[
-                          `${t.raceCount} RACES`,
-                          formatTime(t.postTime),
-                          t.isVirtual ? "VIRTUAL" : null,
-                          countdown === "UNDERWAY" ? "UNDERWAY" : null,
-                        ].filter(Boolean).join(" · ")}
-                      </div>
-                      <div style={{ flexShrink: 0 }}>
-                        {allPicked ? (
-                          <span className="mono" style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", background: "var(--cream)", color: "var(--ink)", padding: "2px 7px" }}>
-                            {picked}/{total} ✓
-                          </span>
-                        ) : picked > 0 ? (
-                          <span className="mono" style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", background: "var(--pink)", color: "var(--cream)", padding: "2px 7px" }}>
-                            {picked}/{total}
-                          </span>
-                        ) : (
-                          <span className="mono" style={{ fontSize: 10, letterSpacing: "0.06em", color: "rgba(245,232,223,0.35)", padding: "2px 7px" }}>
-                            0/{total}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{ padding: "0 16px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
-                    <button
-                      onClick={() => navigate(`/scrum/${t.scrumId}/gallop`)}
-                      className="btn-retro"
-                      style={{ width: "100%", background: "var(--pink)", color: "var(--ink)", border: "3px solid var(--ink)", boxShadow: "4px 4px 0 var(--ink)", fontSize: 16, letterSpacing: "0.06em" }}
-                    >
-                      PICK HORSES →
-                    </button>
-                    <button
-                      onClick={() => navigate(`/scrum/${t.scrumId}/slip`)}
-                      className="btn-retro"
-                      style={{ width: "100%", background: "transparent", color: "var(--cream)", border: "3px solid rgba(245,232,223,0.4)", boxShadow: "none", fontSize: 16, letterSpacing: "0.06em" }}
-                    >
-                      SHOW SLIPS
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* LEADERBOARD */}
-        <div style={{ marginTop: 28 }}>
-          <span className="label" style={{ color: "var(--cream)", display: "block", marginBottom: 10 }}>STANDINGS</span>
-
-          {leaderboard.length === 0 ? (
-            <div style={{ border: "3px solid var(--cream)", padding: 24, textAlign: "center" }}>
-              <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>No players yet.</p>
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-              {leaderboard.map((row, i) => {
-                const isMe = row.userId === userId;
+        <section>
+          <h2 className="display" style={{ fontSize: 22, marginBottom: 12 }}>Tracks</h2>
+          {tracks.length === 0 ? <Empty title="No tracks yet">{isHost ? "Add one from host settings below." : "The host hasn't added any."}</Empty> : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              {tracks.map((t, i) => {
+                const left = timeLeft(t.postTime, now);
+                const picked = myPickCounts[t.scrumId] ?? 0;
+                const done = t.raceCount > 0 && picked >= t.raceCount;
                 return (
-                  <div
-                    key={row.userId}
-                    style={{
-                      border: "3px solid var(--cream)",
-                      borderBottom: i < leaderboard.length - 1 ? "1.5px solid rgba(245,232,223,0.4)" : "3px solid var(--cream)",
-                      padding: "12px 16px",
-                      background: isMe ? "var(--pink)" : "transparent",
-                      color: isMe ? "var(--ink)" : "var(--cream)",
-                      display: "flex", alignItems: "center", gap: 12,
-                    }}
-                  >
-                    <span className="display" style={{ fontSize: 28, lineHeight: 1, minWidth: 32, opacity: 0.5 }}>
-                      {i + 1}
-                    </span>
-                    <div style={{ flex: 1 }}>
-                      <div className="display" style={{ fontSize: 18, lineHeight: 1 }}>{row.handle}</div>
-                      <div className="mono" style={{ fontSize: 10, marginTop: 4, opacity: 0.8 }}>
-                        {pickedUserIds.has(row.userId)
-                          ? `${row.wins}W · ${row.places}P · ${row.shows}S`
-                          : "NOT PICKED YET"}
+                  <article key={t.scrumId} className="ticket drop-in" style={{ "--i": i + 1 } as React.CSSProperties}>
+                    <div className="ticket-part ticket-top">
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 26 }}>
+                        <span className="meta">{t.raceCount} RACES · {formatTime(t.postTime)}{t.isVirtual ? " · VIRTUAL" : ""}</span>
+                        {left ? <Clock value={left} size={15} /> : <span className="tag">Underway</span>}
                       </div>
+                      <h3 className="display" style={{ fontSize: fitType(t.trackName, 30, 300), lineHeight: 1, margin: "10px 0 12px" }}>{t.trackName}</h3>
+                      <div style={{ height: 12, border: "2.5px solid var(--ink)" }} role="img" aria-label={`${picked} of ${t.raceCount} picked`}>
+                        <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: t.raceCount ? Math.min(1, picked / t.raceCount) : 0 }} transition={{ type: "spring", stiffness: 90, damping: 13, delay: 0.3 }}
+                          style={{ height: "100%", transformOrigin: "0 50%", background: done ? "var(--emerald)" : "var(--pink)" }} />
+                      </div>
+                      <p className="meta" style={{ marginTop: 6 }}>{done ? "ALL PICKED" : `${picked}/${t.raceCount} PICKED`}</p>
                     </div>
-                    <div className="display" style={{ fontSize: 32, lineHeight: 1 }}>
-                      {row.total}<span style={{ fontSize: 12, marginLeft: 4, opacity: 0.6 }}>PTS</span>
+                    <div className="ticket-part ticket-bottom" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 18px 16px" }}>
+                      <button onClick={() => navigate(`/scrum/${t.scrumId}/slip`)} className="label link">Show slips</button>
+                      <button onClick={() => navigate(`/scrum/${t.scrumId}/gallop`)} className="btn-retro btn-hot btn-small">{done ? "Change picks" : "Pick horses"}</button>
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
           )}
-        </div>
+        </section>
 
+        {/* LEADERBOARD */}
+        <section>
+          <h2 className="display" style={{ fontSize: 22, marginBottom: 12 }}>Standings</h2>
+          {leaderboard.length === 0 ? <Empty title="No players yet">Share the join code to fill the stalls.</Empty> : (
+            <Standings rows={leaderboard.map(r => ({ ...r, id: r.userId, points: r.total, isMe: r.userId === userId, picked: pickedUserIds.has(r.userId) }))} />
+          )}
+        </section>
 
         {/* ── HOST SETTINGS (collapsible) ── */}
         {isHost && (
-          <div style={{ marginTop: 28, border: "3px solid rgba(245,232,223,0.25)", background: "var(--green)" }}>
+          <div className="board">
             {/* Header — tap to toggle */}
             <button
               onClick={() => setShowHostSettings(s => !s)}
@@ -628,55 +527,15 @@ const MegaHub = () => {
           </div>
         )}
 
-        {/* ── LEAVE ── */}
-        <div style={{ marginTop: 28 }}>
-          {confirmLeave ? (
-            <div style={{ border: "3px solid rgba(245,232,223,0.35)", background: "var(--green)", padding: "14px" }}>
-              <p className="label" style={{ textAlign: "center", marginBottom: 12, color: "var(--cream)" }}>
-                Are you sure you want to leave this Mega Group?
-              </p>
-              <div style={{ display: "flex", gap: 10 }}>
-                <button
-                  onClick={() => setConfirmLeave(false)}
-                  className="display"
-                  style={{
-                    flex: 1, border: "3px solid rgba(245,232,223,0.35)", background: "transparent",
-                    fontSize: 14, letterSpacing: "0.06em", textTransform: "uppercase",
-                    color: "var(--cream)", padding: "10px", cursor: "pointer",
-                  }}
-                >
-                  CANCEL
-                </button>
-                <button
-                  onClick={handleLeave}
-                  disabled={leaving}
-                  className="display"
-                  style={{
-                    flex: 1, border: "3px solid var(--ink)", background: "var(--pink)",
-                    fontSize: 14, letterSpacing: "0.06em", textTransform: "uppercase",
-                    color: "var(--cream)", padding: "10px", cursor: "pointer",
-                    opacity: leaving ? 0.4 : 1,
-                  }}
-                >
-                  {leaving ? "LEAVING…" : "YES, LEAVE"}
-                </button>
-              </div>
+        {confirmLeave ? (
+          <div className="board drop-in" style={{ padding: 16 }}>
+            <p style={{ textAlign: "center", marginBottom: 14 }}>Are you sure you want to leave this mega group?</p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button onClick={() => setConfirmLeave(false)} className="btn-retro btn-ghost" style={{ fontSize: 14 }}>Stay</button>
+              <button onClick={handleLeave} disabled={leaving} className="btn-retro btn-hot" style={{ fontSize: 14 }}>{leaving ? "Leaving…" : "Leave"}</button>
             </div>
-          ) : (
-            <button
-              onClick={() => setConfirmLeave(true)}
-              className="label"
-              style={{
-                border: "2px dashed rgba(245,232,223,0.35)", background: "transparent",
-                color: "var(--cream)", padding: "12px", width: "100%",
-                cursor: "pointer", opacity: 0.55,
-              }}
-            >
-              LEAVE GROUP
-            </button>
-          )}
-        </div>
-
+          </div>
+        ) : <button onClick={() => setConfirmLeave(true)} className="label link" style={{ alignSelf: "center" }}>Leave group</button>}
       </main>
     </div>
   );

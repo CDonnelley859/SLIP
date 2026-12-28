@@ -4,6 +4,7 @@ import { HandlePrompt } from "@/components/HandlePrompt";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs, setDoc, doc } from "firebase/firestore";
+import { Empty, Loading } from "@/components/race/Bits";
 
 const JoinViaLink = () => {
   const { code } = useParams<{ code: string }>();
@@ -32,11 +33,12 @@ const JoinViaLink = () => {
 
   if (!handle) return <HandlePrompt />;
 
+  if (status === "Joining…") return <Loading label="Joining" />;
+
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: "var(--green)" }}>
-      <div style={{ textAlign: "center" }}>
-        <p className="label" style={{ color: "var(--cream)", opacity: 0.7 }}>{status}</p>
-      </div>
+    <div className="turf page-centre">
+      <Empty title="Couldn't join" pose="lost">{status}</Empty>
+      <button onClick={() => navigate("/")} className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</button>
     </div>
   );
 };

@@ -1,6 +1,8 @@
 import { useState, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { PageHead } from "@/components/race/PageHead";
+import { Silk } from "@/components/race/Silk";
 
 type Step = {
   number: number;
@@ -47,7 +49,7 @@ const STEPS: Step[] = [
           <div style={{ border: "3px solid var(--pink)", padding: "16px" }}>
             <div className="display" style={{ fontSize: 18, color: "var(--pink)", marginBottom: 6 }}>MEGA SLIP</div>
             <p>Pick two or more racecourses. Everyone in the group competes across every track at once — a combined leaderboard across all venues.</p>
-            <p style={{ marginTop: 8, opacity: 0.6 }}>More tracks = more races = more chaos.</p>
+            <p style={{ marginTop: 8, opacity: 0.85 }}>More tracks = more races = more chaos.</p>
           </div>
         </div>
       </>
@@ -66,7 +68,7 @@ const STEPS: Step[] = [
             { step: "03", text: "You'll get a short join code — send it to whoever's playing." },
           ].map(s => (
             <div key={s.step} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-              <span className="mono" style={{ fontSize: 11, color: "var(--pink)", flexShrink: 0, paddingTop: 2, letterSpacing: "0.1em" }}>{s.step}</span>
+              <span className="mono" style={{ fontSize: 13, color: "var(--pink)", flexShrink: 0, paddingTop: 2, letterSpacing: "0.1em" }}>{s.step}</span>
               <p>{s.text}</p>
             </div>
           ))}
@@ -83,20 +85,20 @@ const STEPS: Step[] = [
         <div style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ border: "1.5px solid rgba(245,232,223,0.25)", padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
-              <div className="mono" style={{ fontSize: 10, opacity: 0.8, letterSpacing: "0.14em", marginBottom: 4 }}>4-CHARACTER CODE</div>
+              <div className="mono" style={{ fontSize: 13, opacity: 0.8, letterSpacing: "0.14em", marginBottom: 4 }}>4-CHARACTER CODE</div>
               <div className="display" style={{ fontSize: 18, color: "var(--cream)" }}>AB12</div>
             </div>
             <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>Single track</div>
           </div>
           <div style={{ border: "1.5px solid rgba(245,232,223,0.25)", padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
-              <div className="mono" style={{ fontSize: 10, opacity: 0.8, letterSpacing: "0.14em", marginBottom: 4 }}>6-CHARACTER CODE</div>
+              <div className="mono" style={{ fontSize: 13, opacity: 0.8, letterSpacing: "0.14em", marginBottom: 4 }}>6-CHARACTER CODE</div>
               <div className="display" style={{ fontSize: 18, color: "var(--pink)" }}>AB1234</div>
             </div>
             <div className="label-sm" style={{ color: "var(--pink)", opacity: 0.7 }}>Mega Slip</div>
           </div>
         </div>
-        <p style={{ marginTop: 16, opacity: 0.6 }}>You can also join via a share link if someone sends you one directly.</p>
+        <p style={{ marginTop: 16, opacity: 0.85 }}>You can also join via a share link if someone sends you one directly.</p>
       </>
     ),
   },
@@ -114,12 +116,12 @@ const STEPS: Step[] = [
             "The leaderboard starts filling in as picks come in.",
           ].map((t, i) => (
             <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-              <span className="mono" style={{ fontSize: 11, color: "var(--cream)", opacity: 0.8, flexShrink: 0, paddingTop: 2 }}>—</span>
+              <span className="mono" style={{ fontSize: 13, color: "var(--cream)", opacity: 0.8, flexShrink: 0, paddingTop: 2 }}>—</span>
               <p>{t}</p>
             </div>
           ))}
         </div>
-        <p style={{ marginTop: 16, opacity: 0.6 }}>You can enter and exit The Pen freely — your picks are saved as you go.</p>
+        <p style={{ marginTop: 16, opacity: 0.85 }}>You can enter and exit The Pen freely — your picks are saved as you go.</p>
       </>
     ),
   },
@@ -136,15 +138,15 @@ const STEPS: Step[] = [
             { step: "03", text: "Next time you create a group, tap + USE A CREW in the form to auto-enrol them all." },
           ].map(s => (
             <div key={s.step} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-              <span className="mono" style={{ fontSize: 11, color: "var(--pink)", flexShrink: 0, paddingTop: 2, letterSpacing: "0.1em" }}>{s.step}</span>
+              <span className="mono" style={{ fontSize: 13, color: "var(--pink)", flexShrink: 0, paddingTop: 2, letterSpacing: "0.1em" }}>{s.step}</span>
               <p>{s.text}</p>
             </div>
           ))}
         </div>
         <div style={{ marginTop: 16, border: "1.5px solid rgba(245,232,223,0.25)", padding: "12px 14px" }}>
-          <p style={{ opacity: 0.65 }}>Crew members don't need to enter a join code — the group appears in their Active Groups automatically when they next open the app.</p>
+          <p style={{ opacity: 0.85 }}>Crew members don't need to enter a join code — the group appears in their Active Groups automatically when they next open the app.</p>
         </div>
-        <p style={{ marginTop: 12, opacity: 0.5 }}>Manage your saved crews any time from Settings.</p>
+        <p style={{ marginTop: 12, opacity: 0.85 }}>Manage your saved crews any time from Settings.</p>
       </>
     ),
   },
@@ -161,13 +163,13 @@ const STEPS: Step[] = [
             { step: "03", text: "Once a race goes off, that pick is locked — but open races are still fair game." },
           ].map(s => (
             <div key={s.step} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-              <span className="mono" style={{ fontSize: 11, color: "var(--pink)", flexShrink: 0, paddingTop: 2, letterSpacing: "0.1em" }}>{s.step}</span>
+              <span className="mono" style={{ fontSize: 13, color: "var(--pink)", flexShrink: 0, paddingTop: 2, letterSpacing: "0.1em" }}>{s.step}</span>
               <p>{s.text}</p>
             </div>
           ))}
         </div>
         <div style={{ marginTop: 16, border: "1.5px solid rgba(245,232,223,0.25)", padding: "12px 14px" }}>
-          <p style={{ opacity: 0.65 }}>You don't have to pick all six races at once. Come back as each race approaches.</p>
+          <p style={{ opacity: 0.85 }}>You don't have to pick all six races at once. Come back as each race approaches.</p>
         </div>
       </>
     ),
@@ -195,7 +197,7 @@ const STEPS: Step[] = [
             </div>
           ))}
         </div>
-        <p style={{ marginTop: 16, opacity: 0.6 }}>Swipe left and right to see your group's other slips too.</p>
+        <p style={{ marginTop: 16, opacity: 0.85 }}>Swipe left and right to see your group's other slips too.</p>
       </>
     ),
   },
@@ -212,7 +214,7 @@ const STEPS: Step[] = [
             "Your final rank and score are saved to your Form.",
           ].map((t, i) => (
             <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-              <span className="mono" style={{ fontSize: 11, color: "var(--cream)", opacity: 0.8, flexShrink: 0, paddingTop: 2 }}>—</span>
+              <span className="mono" style={{ fontSize: 13, color: "var(--cream)", opacity: 0.8, flexShrink: 0, paddingTop: 2 }}>—</span>
               <p>{t}</p>
             </div>
           ))}
@@ -255,133 +257,43 @@ const HowToPlay = () => {
   }
 
   return (
-    <div
-      className="min-h-screen halftone-bg"
-      style={{ background: "var(--green)", display: "flex", flexDirection: "column" }}
-    >
-      {/* ── HEADER ── */}
-      <header style={{
-        background: "var(--green)", borderBottom: "3px solid rgba(245,232,223,0.3)",
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        height: 64, padding: "0 18px", flexShrink: 0,
-      }}>
-        <Link to="/settings" className="label" style={{ color: "var(--cream)", textDecoration: "none" }}>
-          ← SETTINGS
-        </Link>
-        <span className="display" style={{ fontSize: 22, color: "var(--cream)" }}>HOW TO PLAY</span>
-        <div style={{ width: 80 }} />
-      </header>
+    <div className="turf" style={{ display: "flex", flexDirection: "column", overflowX: "clip" }}>
+      <PageHead title="How to play" back="Settings" to="/settings" />
 
-      {/* ── STEP CARD ── */}
-      <div
-        style={{ flex: 1, display: "flex", flexDirection: "column", padding: "20px 18px 100px", overflow: "hidden" }}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-      >
+      <main className="page" style={{ flex: 1, paddingBottom: 130 }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <AnimatePresence mode="wait" custom={slideDir}>
-        <motion.div
-          key={slideKey}
-          custom={slideDir}
-          variants={{
-            enter: (dir: string) => ({ x: dir === "forward" ? 40 : -40, opacity: 0 }),
-            center: { x: 0, opacity: 1 },
-            exit: (dir: string) => ({ x: dir === "forward" ? -40 : 40, opacity: 0 }),
-          }}
-          initial="enter"
-          animate="center"
-          exit="exit"
-          transition={{ duration: 0.2, ease: [0.25, 0, 0.25, 1] }}
-          style={{ flex: 1, display: "flex", flexDirection: "column" }}
-        >
-          {/* step number */}
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
-            <span className="display" style={{ fontSize: 56, lineHeight: 1, color: "var(--pink)" }}>
-              {String(current.number).padStart(2, "0")}
-            </span>
-            <div style={{ height: 3, flex: 1, background: "rgba(245,232,223,0.2)" }}>
-              <div style={{
-                height: "100%",
-                width: `${((step + 1) / STEPS.length) * 100}%`,
-                background: "var(--pink)", transition: "width 300ms ease",
-              }} />
-            </div>
-          </div>
-
-          {/* card */}
-          <div style={{
-            border: "3px solid rgba(245,232,223,0.35)", background: "var(--green)", flex: 1,
-            padding: "22px 20px", overflowY: "auto",
-            display: "flex", flexDirection: "column", gap: 12,
-            color: "var(--cream)",
-          }}>
-            <div className="display" style={{ fontSize: 26, lineHeight: 1, marginBottom: 4, color: "var(--cream)" }}>
-              {current.title}
-            </div>
-            <div className="label-sm" style={{ display: "flex", flexDirection: "column", gap: 10, color: "var(--cream)", opacity: 0.85 }}>
+          <motion.div
+            key={slideKey}
+            custom={slideDir}
+            variants={{
+              enter: (dir: string) => ({ x: dir === "forward" ? 60 : -60, opacity: 0 }),
+              center: { x: 0, opacity: 1, transition: { type: "spring", stiffness: 360, damping: 22 } },
+              exit: (dir: string) => ({ x: dir === "forward" ? -60 : 60, opacity: 0, transition: { duration: 0.12 } }),
+            }}
+            initial="enter"
+            animate="center"
+            exit="exit"
+          >
+            <h1 className="display" style={{ fontSize: 38, lineHeight: 0.98, margin: "6px 0 18px", textWrap: "balance" }}>{current.title}</h1>
+            <div className="board" style={{ padding: "20px 18px", display: "flex", flexDirection: "column", gap: 12, fontSize: 16, lineHeight: 1.5 }}>
               {current.body}
             </div>
-          </div>
-        </motion.div>
+          </motion.div>
         </AnimatePresence>
-      </div>
+      </main>
 
-      {/* ── FIXED FOOTER ── */}
-      <div style={{
-        position: "fixed", bottom: 0, left: 0, right: 0,
-        background: "var(--green)", borderTop: "3px solid rgba(245,232,223,0.3)",
-        padding: "14px 18px 24px",
-      }}>
-        {/* Dot indicators */}
-        <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 14 }}>
-          {STEPS.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                if (i === step) return;
-                setSlideDir(i > step ? "forward" : "back");
-                setSlideKey(k => k + 1);
-                setStep(i);
-              }}
-              style={{
-                width: i === step ? 20 : 8, height: 8,
-                borderRadius: 4,
-                background: i === step ? "var(--cream)" : "rgba(245,232,223,0.3)",
-                border: 0, cursor: "pointer",
-                transition: "width 200ms ease, background 200ms ease",
-                padding: 0,
-              }}
-            />
-          ))}
-        </div>
-
-        {/* Nav buttons */}
-        <div style={{ display: "flex", gap: 10 }}>
-          {step > 0 && (
-            <button
-              onClick={() => go("back")}
-              className="display"
-              style={{
-                flex: 1, border: "3px solid rgba(245,232,223,0.35)", background: "transparent",
-                color: "var(--cream)", padding: "14px", cursor: "pointer",
-                fontSize: 16, letterSpacing: "0.06em",
-              }}
-            >
-              ← BACK
-            </button>
-          )}
-          <button
-            onClick={() => isLast ? navigate("/settings") : go("forward")}
-            className="display"
-            style={{
-              flex: step > 0 ? 2 : 1,
-              border: "3px solid var(--ink)",
-              background: isLast ? "var(--pink)" : "var(--cream)",
-              color: "var(--ink)", padding: "14px", cursor: "pointer",
-              fontSize: 16, letterSpacing: "0.06em",
-            }}
-          >
-            {isLast ? "DONE" : "NEXT →"}
-          </button>
+      {/* ── FOOTER: the steps are a race to the post ── */}
+      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: "var(--green-deep)", borderTop: "3px solid var(--ink)" }}>
+        <div style={{ maxWidth: 480, margin: "0 auto", padding: "10px 20px calc(14px + env(safe-area-inset-bottom))" }}>
+          <div className="lane" role="img" aria-label={`Step ${step + 1} of ${STEPS.length}`} style={{ marginBottom: 12 }}>
+            <motion.div style={{ position: "absolute", inset: "0 26px 0 0" }} animate={{ x: `${(step / (STEPS.length - 1)) * 100}%` }} transition={{ type: "spring", stiffness: 160, damping: 14 }}>
+              <Silk seed={3} size={26} />
+            </motion.div>
+          </div>
+          <div style={{ display: "flex", gap: 14 }}>
+            {step > 0 && <button onClick={() => go("back")} className="btn-retro btn-ghost" style={{ flex: 1, fontSize: 16 }}>Back</button>}
+            <button onClick={() => isLast ? navigate("/settings") : go("forward")} className={`btn-retro ${isLast ? "btn-hot" : "btn-paper"}`} style={{ flex: 2, fontSize: 16 }}>{isLast ? "Done" : "Next"}</button>
+          </div>
         </div>
       </div>
     </div>

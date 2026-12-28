@@ -5,7 +5,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
-import { AnimatePresence, motion, type Variants } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion, type Variants } from "framer-motion";
+import { Loading } from "@/components/race/Bits";
 import Index from "./pages/Index";
 import NewScrum from "./pages/NewScrum";
 import JoinScrum from "./pages/JoinScrum";
@@ -70,16 +71,10 @@ const AppRoutes = () => {
   const { loading } = useAuth();
   const location = useLocation();
 
-  if (loading) return (
-    <div style={{ minHeight: "100vh", background: "#f5e8df", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <span style={{ fontFamily: "monospace", fontSize: 12, opacity: 0.5, letterSpacing: "0.1em", textTransform: "uppercase" }}>
-        Loading…
-      </span>
-    </div>
-  );
+  if (loading) return <Loading />;
 
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence mode="wait" onExitComplete={() => window.scrollTo(0, 0)}>
       <motion.div
         key={location.pathname}
         variants={pageVariants}
@@ -114,6 +109,7 @@ const AppRoutes = () => {
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
+    <MotionConfig reducedMotion="user">
     <TooltipProvider>
       <Toaster />
       <Sonner />
@@ -125,6 +121,7 @@ const App = () => (
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
+    </MotionConfig>
   </QueryClientProvider>
 );
 

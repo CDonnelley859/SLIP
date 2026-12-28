@@ -6,6 +6,7 @@ import { db } from "@/lib/firebase";
 import { collection, getDocs, query, where, writeBatch } from "firebase/firestore";
 import { getCrewsForUser, deleteCrew, type Crew } from "@/lib/crews";
 import { getFriends, removeFriend, type Friend } from "@/lib/friends";
+import { PageHead } from "@/components/race/PageHead";
 
 const Settings = () => {
   const { handle, setHandle, userId } = useAuth();
@@ -96,29 +97,16 @@ const Settings = () => {
   }
 
   return (
-    <div className="min-h-screen halftone-bg" style={{ background: "var(--green)" }}>
+    <div className="turf">
 
-      {/* ── HEADER ── */}
-      <header style={{
-        background: "var(--green)", borderBottom: "3px solid rgba(245,232,223,0.3)",
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        height: 64, padding: "0 18px", position: "sticky", top: 0, zIndex: 50,
-      }}>
-        <Link to="/" className="label" style={{ color: "var(--cream)", textDecoration: "none" }}>
-          ← PADDOCK
-        </Link>
-        <span className="display" style={{ fontSize: 22, color: "var(--cream)" }}>SETTINGS</span>
-        <div style={{ width: 80 }} />
-      </header>
+      <PageHead title="Settings" back="Paddock" to="/" />
 
-      <main style={{ padding: "24px 18px 80px", maxWidth: 420, margin: "0 auto" }}>
+      <main className="page" style={{ gap: 22 }}>
 
         {/* ── DISPLAY NAME ── */}
-        <section style={{ marginBottom: 8 }}>
-          <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginBottom: 8, letterSpacing: "0.14em" }}>
-            YOUR PROFILE
-          </div>
-          <div style={{ border: "3px solid rgba(245,232,223,0.35)", background: "var(--green)" }}>
+        <section>
+          <h2 className="display" style={{ fontSize: 20, marginBottom: 10 }}>Your profile</h2>
+          <div className="board">
             {editingName ? (
               <div style={{ padding: "14px 16px" }}>
                 <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginBottom: 8 }}>DISPLAY NAME</div>
@@ -184,15 +172,14 @@ const Settings = () => {
         </section>
 
         {/* ── YOUR FORM ── */}
-        <section style={{ marginBottom: 8 }}>
-          <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginBottom: 8, letterSpacing: "0.14em" }}>
-            STATS
-          </div>
+        <section>
+          <h2 className="display" style={{ fontSize: 20, marginBottom: 10 }}>Stats</h2>
           <button
             onClick={() => navigate("/stats")}
+            className="pressable"
             style={{
-              width: "100%", textAlign: "left", background: "var(--green)",
-              border: "3px solid rgba(245,232,223,0.35)", padding: "16px",
+              width: "100%", textAlign: "left", background: "var(--green-deep)",
+              border: "3px solid var(--ink)", boxShadow: "5px 5px 0 rgba(26,20,16,0.55)", padding: "16px",
               cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between",
             }}
           >
@@ -209,15 +196,14 @@ const Settings = () => {
         </section>
 
         {/* ── HOW TO PLAY ── */}
-        <section style={{ marginBottom: 8 }}>
-          <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginBottom: 8, letterSpacing: "0.14em" }}>
-            HELP
-          </div>
+        <section>
+          <h2 className="display" style={{ fontSize: 20, marginBottom: 10 }}>Help</h2>
           <button
             onClick={() => navigate("/how-to-play")}
+            className="pressable"
             style={{
-              width: "100%", textAlign: "left", background: "var(--green)",
-              border: "3px solid rgba(245,232,223,0.35)", padding: "16px",
+              width: "100%", textAlign: "left", background: "var(--green-deep)",
+              border: "3px solid var(--ink)", boxShadow: "5px 5px 0 rgba(26,20,16,0.55)", padding: "16px",
               cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between",
             }}
           >
@@ -235,29 +221,24 @@ const Settings = () => {
 
         {/* ── SAVED CREWS ── */}
         <section>
-          <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginBottom: 8, letterSpacing: "0.14em" }}>
-            SAVED CREWS
-          </div>
+          <h2 className="display" style={{ fontSize: 20, marginBottom: 10 }}>Saved crews</h2>
           {loadingCrews ? (
-            <div style={{ border: "3px solid rgba(245,232,223,0.35)", padding: 16, opacity: 0.4 }}>
-              <div style={{ height: 8, width: 100, background: "rgba(245,232,223,0.2)" }} />
+            <div style={{ border: "3px solid var(--ink)", background: "var(--green-deep)", padding: 16, opacity: 0.4 }}>
+              <div className="shimmer" style={{ height: 18 }} />
             </div>
           ) : crews.length === 0 ? (
-            <div style={{ border: "3px solid rgba(245,232,223,0.35)", padding: "16px 16px 18px", textAlign: "center" }}>
+            <div style={{ border: "3px solid var(--ink)", background: "var(--green-deep)", padding: "16px 16px 18px", textAlign: "center" }}>
               <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>NO SAVED CREWS</p>
-              <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginTop: 6, fontSize: 10, lineHeight: 1.4 }}>
+              <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginTop: 6, fontSize: 12, lineHeight: 1.4 }}>
                 SAVE A CREW FROM THE PEN WHILE IN AN ACTIVE GROUP
               </p>
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {crews.map((crew, i) => (
                 <div
                   key={crew.id}
-                  style={{
-                    border: "3px solid rgba(245,232,223,0.35)",
-                    borderBottom: i < crews.length - 1 ? "1.5px solid rgba(245,232,223,0.2)" : "3px solid rgba(245,232,223,0.35)",
-                  }}
+                  className="board"
                 >
                   {confirmDeleteCrewId === crew.id ? (
                     <div style={{ padding: "12px 14px" }}>
@@ -303,7 +284,7 @@ const Settings = () => {
                         <div className="display" style={{ fontSize: 16, color: "var(--cream)", lineHeight: 1, marginBottom: 4 }}>
                           {crew.name} →
                         </div>
-                        <div className="mono" style={{ fontSize: 10, color: "var(--cream)", opacity: 0.8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <div className="mono" style={{ fontSize: 12, color: "var(--cream)", opacity: 0.8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {crew.members.map(m => m.handle).join(", ")}
                         </div>
                       </button>
@@ -312,7 +293,7 @@ const Settings = () => {
                         className="label-sm"
                         style={{
                           background: "transparent", border: 0, color: "var(--cream)",
-                          opacity: 0.4, cursor: "pointer", textDecoration: "underline", flexShrink: 0,
+                          cursor: "pointer", textDecoration: "underline", flexShrink: 0,
                           padding: "12px 14px 12px 0",
                         }}
                       >
@@ -327,30 +308,25 @@ const Settings = () => {
         </section>
 
         {/* ── FRIENDS ── */}
-        <section style={{ marginTop: 8 }}>
-          <div className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginBottom: 8, letterSpacing: "0.14em" }}>
-            FRIENDS
-          </div>
+        <section>
+          <h2 className="display" style={{ fontSize: 20, marginBottom: 10 }}>Friends</h2>
           {loadingFriends ? (
-            <div style={{ border: "3px solid rgba(245,232,223,0.35)", padding: 16, opacity: 0.4 }}>
-              <div style={{ height: 8, width: 100, background: "rgba(245,232,223,0.2)" }} />
+            <div style={{ border: "3px solid var(--ink)", background: "var(--green-deep)", padding: 16, opacity: 0.4 }}>
+              <div className="shimmer" style={{ height: 18 }} />
             </div>
           ) : friends.length === 0 ? (
-            <div style={{ border: "3px solid rgba(245,232,223,0.35)", padding: "16px 16px 18px", textAlign: "center" }}>
+            <div style={{ border: "3px solid var(--ink)", background: "var(--green-deep)", padding: "16px 16px 18px", textAlign: "center" }}>
               <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8 }}>NO FRIENDS SAVED</p>
-              <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginTop: 6, fontSize: 10, lineHeight: 1.4 }}>
+              <p className="label-sm" style={{ color: "var(--cream)", opacity: 0.8, marginTop: 6, fontSize: 12, lineHeight: 1.4 }}>
                 TAP + FRIEND ON A PLAYER IN THE PEN STANDINGS
               </p>
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {friends.map((friend, i) => (
                 <div
                   key={friend.friendUserId}
-                  style={{
-                    border: "3px solid rgba(245,232,223,0.35)",
-                    borderBottom: i < friends.length - 1 ? "1.5px solid rgba(245,232,223,0.2)" : "3px solid rgba(245,232,223,0.35)",
-                  }}
+                  className="board"
                 >
                   {confirmRemoveFriendId === friend.friendUserId ? (
                     <div style={{ padding: "12px 14px" }}>
@@ -388,7 +364,7 @@ const Settings = () => {
                       <button
                         onClick={() => setConfirmRemoveFriendId(friend.friendUserId)}
                         className="label-sm"
-                        style={{ background: "transparent", border: 0, color: "var(--cream)", opacity: 0.4, cursor: "pointer", textDecoration: "underline", padding: "14px 14px 14px 0", flexShrink: 0 }}
+                        style={{ background: "transparent", border: 0, color: "var(--cream)", cursor: "pointer", textDecoration: "underline", padding: "14px 14px 14px 0", flexShrink: 0 }}
                       >
                         REMOVE
                       </button>

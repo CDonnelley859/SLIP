@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { HandlePrompt } from "@/components/HandlePrompt";
 import { useAuth } from "@/hooks/useAuth";
 import { joinMegaSlip } from "@/lib/megaSlip";
+import { Empty, Loading } from "@/components/race/Bits";
 
 const JoinMegaViaLink = () => {
   const { code } = useParams();
@@ -19,18 +20,12 @@ const JoinMegaViaLink = () => {
 
   if (!handle) return <HandlePrompt />;
 
-  if (error) return (
-    <div className="min-h-screen flex flex-col items-center justify-center" style={{ background: "var(--green)", padding: 24 }}>
-      <p className="label" style={{ color: "var(--cream)", marginBottom: 16 }}>{error}</p>
-      <button onClick={() => navigate("/")} className="label" style={{ background: "transparent", border: 0, color: "var(--cream)", textDecoration: "underline", cursor: "pointer" }}>
-        ← HOME
-      </button>
-    </div>
-  );
+  if (!error) return <Loading label="Joining" />;
 
   return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--green)" }}>
-      <p className="label" style={{ color: "var(--cream)", opacity: 0.8 }}>Joining…</p>
+    <div className="turf page-centre">
+      <Empty title="Couldn't join" pose="lost">{error}</Empty>
+      <button onClick={() => navigate("/")} className="btn-retro btn-paper" style={{ width: "auto" }}>Back to paddock</button>
     </div>
   );
 };

@@ -1,0 +1,4 @@
+/* Self-hosted (OFL) so type is there on the first paint and the PWA works offline. */
+@font-face { font-family: 'Bowlby One SC'; font-weight: 400; font-display: swap; src: url('../assets/fonts/bowlby-one-sc-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-weight: 300 700; font-display: swap; src: url('../assets/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 100 800; font-display: swap; src: url('../assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); }
